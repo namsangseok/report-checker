@@ -1,0 +1,1064 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="보고 문장을 붙여넣으면 압축안 두 가지와 고친 이유를 돌려줍니다. 자주 틀리는 맞춤법·띄어쓰기도 함께 잡습니다. 글은 브라우저 안에서만 처리됩니다.">
+<meta name="color-scheme" content="light dark">
+<title>보고 원고 검사기</title>
+<style>
+:root{
+  --bg:#faf9f7; --panel:#fff; --ink:#1b1a18; --ink2:#5c5952; --ink3:#948f86;
+  --line:#e6e2db; --line2:#d5d0c7;
+  --accent:#1f4d3f; --soft:#eaf1ed;
+  --warn:#a4670a; --warn-bg:#fdf3e3;
+  --mono:"Cascadia Mono","D2Coding",Consolas,monospace;
+  --sans:"Pretendard","Malgun Gothic","맑은 고딕",-apple-system,system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#17171a; --panel:#1f1f23; --ink:#eceae6; --ink2:#b0aca5; --ink3:#7c7871;
+  --line:#31313a; --line2:#43434e; --accent:#6fbfa0; --soft:#1d2f2a;
+  --warn:#e8b45f; --warn-bg:#2e2515;
+}}
+:root[data-theme="dark"]{
+  --bg:#17171a; --panel:#1f1f23; --ink:#eceae6; --ink2:#b0aca5; --ink3:#7c7871;
+  --line:#31313a; --line2:#43434e; --accent:#6fbfa0; --soft:#1d2f2a;
+  --warn:#e8b45f; --warn-bg:#2e2515;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+  font-size:15px;line-height:1.7;-webkit-font-smoothing:antialiased}
+.wrap{max-width:820px;margin:0 auto;padding:38px 22px 100px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 5px}
+h1{font-size:20px;margin:0;letter-spacing:-.4px}
+.sign{margin-top:56px;padding-top:14px;border-top:1px solid var(--line);
+  display:flex;justify-content:space-between;gap:12px;
+  font-size:11px;letter-spacing:.4px;color:var(--ink3)}
+.lede{font-size:13px;color:var(--ink3);margin:0 0 24px;line-height:1.6}
+
+textarea{width:100%;min-height:150px;border:1px solid var(--line2);border-radius:9px;
+  padding:13px 14px;font-family:var(--mono);font-size:13.5px;line-height:1.8;
+  background:var(--panel);color:var(--ink);resize:vertical}
+textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+button{font-family:inherit;font-size:13px;border:1px solid var(--line2);background:var(--panel);
+  color:var(--ink);padding:7px 14px;border-radius:7px;cursor:pointer}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button.go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;padding:7px 20px}
+button.go:hover{filter:brightness(1.12);color:#fff}
+button.link{border:0;background:none;color:var(--ink3);padding:7px 4px;text-decoration:underline}
+button.link:hover{color:var(--accent)}
+button.link.undo{color:var(--accent);font-weight:600}
+.spacer{flex:1}
+.tip{font-size:12px;color:var(--ink3);margin-top:9px;line-height:1.6}
+.tip code{font-family:var(--mono);font-size:11.5px;background:var(--bg);
+  border:1px solid var(--line);border-radius:3px;padding:0 4px}
+
+/* ── 결과 ──────────────────────────────────────────────
+   읽는 차례가 곧 크기 차례입니다.
+   권장안(가장 큼) → 축약안 → 원문(가장 흐림) → 설명(작게).
+   작은 라벨은 모두 11px·자간 .4px 회색으로 통일해 본문과 섞이지 않게 합니다. */
+.head{margin:40px 0 18px;padding-bottom:12px;border-bottom:2px solid var(--line2);
+  display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.head b{font-size:17px;letter-spacing:-.3px}
+.head span{font-size:12.5px;color:var(--ink3)}
+.miss{color:var(--warn);font-size:12.5px}
+
+.seg{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:17px 22px 21px;margin-bottom:20px;break-inside:avoid}
+/* 구간 번호 — 긴 목록에서 지금 어디를 보고 있는지 알려 줍니다 */
+.seg[data-n]:before{content:"구간 " attr(data-n);display:block;font-size:11px;letter-spacing:.4px;
+  color:var(--ink3);margin-bottom:9px}
+
+.orig{font-size:13px;color:var(--ink3);line-height:1.7;padding:1px 0 1px 13px;
+  border-left:2px solid var(--line2);white-space:pre-wrap;word-break:break-word}
+
+.opt{margin-top:17px}
+.opt .nm{font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--ink3);
+  display:flex;align-items:center;gap:7px;margin-bottom:7px}
+.opt.best .nm{color:var(--accent)}
+.opt .nm .rec{font-size:10.5px;letter-spacing:0;background:var(--soft);color:var(--accent);
+  border-radius:4px;padding:1px 6px;font-weight:700}
+.opt .nm button{margin-left:auto;padding:2px 10px;font-size:11.5px;letter-spacing:0;color:var(--ink3)}
+.opt .tx{font-size:13.5px;line-height:1.75;color:var(--ink2);
+  white-space:pre-wrap;word-break:break-word}
+/* 권장안이 이 도구의 결과물입니다. 눈이 여기 먼저 닿아야 합니다 */
+.opt.best .tx{font-size:15.5px;font-weight:600;line-height:1.8;color:var(--ink);
+  background:var(--soft);border-radius:9px;padding:13px 15px}
+.opt .fnote{font-size:12px;color:var(--ink3);margin-top:7px}
+.ph{color:var(--warn);font-weight:600;text-decoration:underline dotted;font-style:normal}
+
+/* 설명 묶음 — 수정안과 섞이지 않게 옅은 선으로 한 번 끊습니다 */
+.blk{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}
+/* 고친 것이 없는 구간은 원문 바로 아래 "더 볼 것"만 옵니다. 이때는 선이 군더더기입니다 */
+.orig + .blk{border-top:0;padding-top:0;margin-top:16px}
+.blk h4{font-size:11px;margin:0 0 7px;color:var(--ink3);font-weight:700;letter-spacing:.4px}
+.blk p{margin:0;font-size:13px;color:var(--ink2);line-height:1.7}
+
+/* 조정한 부분 — 무엇이 무엇으로 바뀌었는지가 한눈에 보여야 합니다 */
+.blk ol{margin:0;padding:0;list-style:none;counter-reset:adj}
+.blk ol li{margin:0 0 10px;padding-left:23px;position:relative;font-size:13px;line-height:1.6}
+.blk ol li:last-child{margin-bottom:0}
+.blk ol li:before{counter-increment:adj;content:counter(adj);position:absolute;left:0;top:2px;
+  width:17px;height:17px;border-radius:50%;background:var(--bg);border:1px solid var(--line);
+  font-size:10px;line-height:15px;text-align:center;color:var(--ink3);font-weight:700}
+.blk ol .f{color:var(--ink3)}
+.blk ol .ar{font-style:normal;color:var(--ink3);margin:0 6px;font-size:12px}
+.blk ol .t{color:var(--ink);font-weight:700}
+.blk ol .wy{display:block;color:var(--ink2);font-size:12.5px;margin-top:1px}
+
+.blk ul{margin:0;padding-left:15px;font-size:13px;color:var(--ink2);list-style:none;line-height:1.65}
+.blk ul li{margin:7px 0;position:relative}
+.blk ul li:first-child{margin-top:0}
+.blk ul li:before{content:"";position:absolute;left:-13px;top:8px;width:4px;height:4px;
+  border-radius:50%;background:var(--line2)}
+
+.unsure{margin-top:18px;background:var(--warn-bg);border-radius:9px;padding:12px 15px}
+.unsure h4{color:var(--warn);font-size:11px;margin:0 0 6px;font-weight:700;letter-spacing:.4px}
+.unsure ul{margin:0;padding-left:14px;font-size:12.5px;color:var(--ink2);list-style:none;line-height:1.65}
+.unsure li{margin:5px 0;position:relative}
+.unsure li:first-child{margin-top:0}
+.unsure li:before{content:"";position:absolute;left:-12px;top:8px;width:3px;height:3px;
+  border-radius:50%;background:var(--warn)}
+
+.docbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:18px 22px;break-inside:avoid}
+.docbox h4{font-size:11px;margin:0 0 10px;color:var(--ink3);font-weight:700;letter-spacing:.4px}
+.docbox ul{margin:0;padding-left:15px;font-size:13px;color:var(--ink2);list-style:none;line-height:1.65}
+.docbox li{margin:7px 0;position:relative}
+.docbox li:first-child{margin-top:0}
+.docbox li:before{content:"";position:absolute;left:-13px;top:8px;width:4px;height:4px;
+  border-radius:50%;background:var(--line2)}
+.docbox li b{color:var(--ink)}
+
+.none{text-align:center;color:var(--ink3);font-size:13px;padding:30px}
+.thumbs{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.thumbs:empty{display:none}
+.th{position:relative;width:88px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
+.th img{display:block;width:100%;height:52px;object-fit:cover;cursor:zoom-in}
+.th .st{font-size:9.5px;padding:2px 5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th .x{position:absolute;right:2px;top:2px;background:rgba(0,0,0,.6);color:#fff;border:0;
+  border-radius:50%;width:16px;height:16px;line-height:14px;font-size:11px;padding:0;cursor:pointer}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.82);display:grid;place-items:center;z-index:60;padding:26px;cursor:zoom-out}
+.lb img{max-width:100%;max-height:100%;border-radius:6px}
+.msg{font-size:12.5px;border-radius:7px;padding:9px 11px;margin-top:10px;line-height:1.6;
+  background:var(--warn-bg);color:var(--warn);display:none}
+.theme{flex:none;border-radius:20px;padding:6px 13px;font-size:12px;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:6px}
+.theme .ico{font-size:13px;line-height:1}
+@media print{textarea,.bar,.tip,.theme,.msg{display:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <h1>보고 원고 검사기</h1>
+    <button class="theme" id="theme" title="화면 밝기를 바꿉니다"><span class="ico">◑</span> <span id="themetx">어둡게</span></button>
+  </div>
+  <p class="lede">보고 문장을 붙여넣으면 압축안 두 가지와 고친 이유를 돌려줍니다. 자주 틀리는 맞춤법·띄어쓰기·외래어 표기도 함께 잡습니다. 원문에 없는 수치는 만들지 않고 채울 자리로 남깁니다. 글은 이 브라우저 안에서만 처리되며 어디로도 보내지 않습니다.</p>
+
+  <textarea id="src" spellcheck="false" placeholder="배경 한 줄, 목표 한 줄, 과제 표 셀 — 고치고 싶은 만큼만 붙여넣으세요.
+
+Word에서 복사해 붙여넣으면 굵게·표 셀이 따라옵니다.
+docx 파일은 이 화면 위로 끌어다 놓으면 도형 안 글까지 읽습니다."></textarea>
+
+  <div class="bar">
+    <button class="go" id="run">검사</button>
+    <button id="pick" title="docx 파일을 엽니다. 화면 위로 끌어다 놓아도 됩니다">파일 열기</button>
+    <span class="spacer"></span>
+    <button class="link" id="clear" title="입력과 결과를 지웁니다 (8초 안에 되돌릴 수 있습니다)">비우기</button>
+    <button class="link" id="prompt">프롬프트 복사</button>
+  </div>
+  <input type="file" id="file" accept=".docx" multiple hidden>
+  <div class="msg" id="msg"></div>
+  <p class="tip">
+    표는 셀 구분 <code>|</code>, 셀 안 줄바꿈 <code>/</code>, 강조는 <code>**굵게**</code>.
+    <code>Ctrl+Enter</code> 로도 검사합니다.
+    <span id="ocrtip"></span>
+  </p>
+
+  <div id="out"></div>
+
+  <footer class="sign">아모레퍼시픽 지속가능경영센터 남상석<span>2026</span></footer>
+
+</div>
+
+<script>
+/* ==========================================================
+   0. 유틸
+   ========================================================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const jong = ch => { const c = ch.charCodeAt(0) - 0xAC00; return (c < 0 || c > 11171) ? -1 : c % 28; };
+const NUM = /\d[\d,.]*\s?(%|건|개|명|억|조|만|원|년|월|일|개국|개사|배|시간|주|분기|위|SKU|점|톤|tCO)/;
+/* Word 본문 실측: 한글 10pt·ASCII 5pt, 자간 -6 → 글자당 0.3pt 차감, 한 줄 한계 555pt */
+const ptWidth = s => { let w = 0; for (const ch of s) w += (ch.codePointAt(0) > 0x1100 ? 10 : 5); return Math.max(0, w - s.length * 0.3); };
+let FROM_IMAGE = false;   // 웹페이지 판은 docx 와 붙여넣기만 받으므로 늘 false 입니다
+
+/* ==========================================================
+   1. 고치는 규칙 — 무엇을 무엇으로, 그리고 왜
+   ========================================================== */
+const FIXES = [
+ /* ---------- 맞춤법·외래어 표기 ----------
+    사전도 형태소 분석기도 없이 도는 도구입니다. 그래서 "자주 틀리는 낱말 목록"이지
+    맞춤법 검사기가 아닙니다. 넣는 기준은 하나 — 문맥을 몰라도 늘 틀린 것만.
+    되다/돼다의 "안 되", 결재/결제, 지양/지향, 개발/계발처럼 문맥이 갈리는 것은
+    넣지 않았습니다. 자동으로 못 고칠 것을 고치면 맞는 글을 틀리게 만듭니다.
+    이 블록은 개조식 규칙(습니다 → 음)보다 먼저 와야 "있읍니다 → 있습니다 → 있음"이
+    이어집니다. 실원고 24편 106,228자에서 오탐 0건으로 확인했습니다. */
+ { re:/됬/g, to:'됐', why:'"됬"은 어느 자리에서도 쓰지 않습니다. "됐"이 맞습니다.' },
+ { re:/되요(?![가-힣])/g, to:'돼요', why:'"되어요"의 준말이라 "돼요"가 맞습니다.' },
+ { re:/되서(?![가-힣])/g, to:'돼서', why:'"되어서"의 준말이라 "돼서"가 맞습니다.' },
+ { re:/([가-힣])읍니다/g, to:'$1습니다', why:'"-읍니다"는 옛 표기입니다.' },
+ { re:/시요(?![가-힣])/g, to:'시오', why:'명령형 종결은 "-시오"입니다.' },
+ { re:/몇일/g, to:'며칠', why:'"며칠"이 표준입니다.' },
+ { re:/오랫만/g, to:'오랜만', why:'"오랜만"이 맞습니다("오랫동안"과 헷갈리는 자리).' },
+ { re:/오랜동안/g, to:'오랫동안', why:'"오랫동안"이 맞습니다("오랜만"과 헷갈리는 자리).' },
+ { re:/웬지/g, to:'왠지', why:'"왜인지"의 준말이라 "왠지"입니다.' },
+ { re:/왠만/g, to:'웬만', why:'"웬만하다"가 맞습니다.' },
+ { re:/금새(?![가-힣])/g, to:'금세', why:'"금시에"의 준말이라 "금세"입니다.' },
+ { re:/역활/g, to:'역할', why:'"역할"이 맞습니다.' },
+ { re:/갯수/g, to:'개수', why:'한자어 사이에는 사이시옷을 넣지 않습니다.' },
+ { re:/일일히/g, to:'일일이', why:'"일일이"가 맞습니다.' },
+ { re:/번번히/g, to:'번번이', why:'"번번이"가 맞습니다.' },
+ { re:/틈틈히/g, to:'틈틈이', why:'"틈틈이"가 맞습니다.' },
+ { re:/곰곰히/g, to:'곰곰이', why:'"곰곰이"가 맞습니다.' },
+ { re:/샅샅히/g, to:'샅샅이', why:'"샅샅이"가 맞습니다.' },
+ { re:/통털어/g, to:'통틀어', why:'"통틀어"가 맞습니다.' },
+ { re:/승락/g, to:'승낙', why:'"승낙"이 맞습니다.' },
+ { re:/일찌기/g, to:'일찍이', why:'"일찍이"가 맞습니다.' },
+ { re:/어떻해/g, to:'어떡해', why:'"어떻게 해"의 준말이라 "어떡해"입니다.' },
+ { re:/무릎쓰/g, to:'무릅쓰', why:'"무릅쓰다"가 맞습니다.' },
+ { re:/일사분란/g, to:'일사불란', why:'"일사불란(一絲不亂)"이 맞습니다.' },
+ { re:/절대절명/g, to:'절체절명', why:'"절체절명(絕體絕命)"이 맞습니다.' },
+ { re:/홀홀단신/g, to:'혈혈단신', why:'"혈혈단신(孑孑單身)"이 맞습니다.' },
+ { re:/야밤도주/g, to:'야반도주', why:'"야반도주(夜半逃走)"가 맞습니다.' },
+ { re:/양수겹장/g, to:'양수겸장', why:'"양수겸장(兩手兼將)"이 맞습니다.' },
+ { re:/데이타/g, to:'데이터', why:'표준 외래어 표기입니다.' },
+ { re:/컨텐츠/g, to:'콘텐츠', why:'표준 외래어 표기입니다.' },
+ { re:/메세지/g, to:'메시지', why:'표준 외래어 표기입니다.' },
+ /* 낱말 전체를 잡습니다 — 한 글자만 잡으면 "더쉽 → 더십"처럼 토막으로 보입니다 */
+ { re:/([가-힣]+)쉽(?=\s|$|[,·)\]])/g, to:'$1십',
+   why:'-ship 은 "-십"으로 적습니다(리더십·파트너십·멤버십).' },
+ { re:/워크샵/g, to:'워크숍', why:'표준 외래어 표기입니다.' },
+ { re:/타겟/g, to:'타깃', why:'표준 외래어 표기입니다.' },
+ { re:/컨셉트?/g, to:'콘셉트', why:'표준 외래어 표기입니다.' },
+ { re:/비지니스/g, to:'비즈니스', why:'표준 외래어 표기입니다.' },
+ { re:/스케쥴/g, to:'스케줄', why:'표준 외래어 표기입니다.' },
+ { re:/심포지움/g, to:'심포지엄', why:'표준 외래어 표기입니다.' },
+ { re:/라이센스/g, to:'라이선스', why:'표준 외래어 표기입니다.' },
+ { re:/카달로그/g, to:'카탈로그', why:'표준 외래어 표기입니다.' },
+ { re:/프리젠테이션/g, to:'프레젠테이션', why:'표준 외래어 표기입니다.' },
+ { re:/어플리케이션/g, to:'애플리케이션', why:'표준 외래어 표기입니다.' },
+ { re:/매커니즘/g, to:'메커니즘', why:'표준 외래어 표기입니다.' },
+ { re:/트랜드/g, to:'트렌드', why:'표준 외래어 표기입니다.' },
+ { re:/로얄티/g, to:'로열티', why:'표준 외래어 표기입니다.' },
+ { re:/스탠다드/g, to:'스탠더드', why:'표준 외래어 표기입니다.' },
+ { re:/레포트/g, to:'리포트', why:'표준 외래어 표기입니다.' },
+ { re:/악세사리/g, to:'액세서리', why:'표준 외래어 표기입니다.' },
+ { re:/플랜카드/g, to:'플래카드', why:'표준 외래어 표기입니다.' },
+ { re:/넌센스/g, to:'난센스', why:'표준 외래어 표기입니다.' },
+ { re:/써비스/g, to:'서비스', why:'표준 외래어 표기입니다.' },
+ { re:/싸이트/g, to:'사이트', why:'표준 외래어 표기입니다.' },
+
+ /* ---------- 띄어쓰기: 관형형 어미 "-ㄹ" 뒤의 의존명사 ----------
+    앞 글자에 ㄹ 받침이 있을 때만 손댑니다(jong === 8). 그래도 "실수·별수·필수",
+    "물때"처럼 ㄹ 받침으로 끝나면서 그 자체로 한 낱말인 것들이 있어 따로 막아 둡니다.
+    이 셋은 안전 시험에서 실제로 걸려 나온 것들입니다("필수 없음" → "필 수 없음"). */
+ /* 낱말 전체를 잡습니다 — 앞 한 글자만 잡으면 "올것 → 올 것" 처럼 토막으로 보입니다.
+    받침은 잡은 낱말의 **끝 글자**로 봅니다(jong 은 첫 글자만 보므로 slice(-1)). */
+ { re:/([가-힣]+)수(\s*)(있|없)/g,
+   to:(m,p,s,t) => (jong(p.slice(-1)) === 8 && '실별필'.indexOf(p.slice(-1)) < 0) ? p + ' 수 ' + t : m,
+   why:'관형형 "-ㄹ" 뒤의 의존명사 "수"는 띄어 씁니다(할 수 있음).' },
+ { re:/([가-힣]+)것/g, to:(m,p) => jong(p.slice(-1)) === 8 ? p + ' 것' : m,
+   why:'관형형 "-ㄹ" 뒤의 의존명사 "것"은 띄어 씁니다(할 것으로).' },
+ { re:/([가-힣]+)때/g, to:(m,p) => (jong(p.slice(-1)) === 8 && p.slice(-1) !== '물') ? p + ' 때' : m,
+   why:'관형형 "-ㄹ" 뒤의 의존명사 "때"는 띄어 씁니다(검토할 때).' },
+ { re:/([가-힣]+)뿐/g, to:(m,p) => jong(p.slice(-1)) === 8 ? p + ' 뿐' : m,
+   why:'관형형 "-ㄹ" 뒤의 의존명사 "뿐"은 띄어 씁니다(늘어날 뿐).' },
+ { re:/([가-힣]+)줄(?=\s*(알|모))/g, to:(m,p) => jong(p.slice(-1)) === 8 ? p + ' 줄' : m,
+   why:'관형형 "-ㄹ" 뒤의 의존명사 "줄"은 띄어 씁니다(할 줄 앎).' },
+ { re:/([가-힣]+)만큼/g, to:(m,p) => jong(p.slice(-1)) === 8 ? p + ' 만큼' : m,
+   why:'관형형 "-ㄹ" 뒤의 의존명사 "만큼"은 띄어 씁니다(필요할 만큼).' },
+ { re:/([가-힣])및([가-힣])/g, to:'$1 및 $2', why:'"및"은 앞뒤를 띄어 씁니다.' },
+
+ /* ---------- 문체 · 압축 ---------- */
+ { re:/하겠습니다/g, to:'예정', why:'개조식 명사형으로 닫습니다. 보고자료에 경어체는 쓰지 않습니다.' },
+ { re:/있습니다/g, to:'있음', why:'개조식 명사형으로 닫습니다.' },
+ { re:/됩니다/g,  to:'됨',  why:'개조식 명사형으로 닫습니다.' },
+ { re:/입니다/g,  to:'임',  why:'개조식 명사형으로 닫습니다.' },
+ { re:/합니다/g,  to:'함',  why:'개조식 명사형으로 닫습니다.' },
+ { re:/습니다/g,  to:'음',  why:'개조식 명사형으로 닫습니다.' },
+ { re:/하였다|이었다/g, to:'함', why:'서술형 종결을 개조식으로 바꿉니다.' },
+
+ { re:/(필요|예상|우려|가능|중요)할 것으로 (판단됨|사료됨|여겨짐|보임|예상됨)/g, to:'$1',
+   why:'"~할 것으로 판단됨"은 주장을 흐립니다. 단정형으로 닫습니다.' },
+ { re:/(것으로 )?(판단됨|사료됨|여겨짐|보임)/g, to:'예상',
+   why:'주관 표현입니다. 근거가 있으면 괄호로 출처를 답니다.' },
+
+ { re:/([가-힣]{1,5})하겠음/g, to:'$1',
+   why:'"~하겠음"은 실행만 남깁니다. 명사형으로 닫고 앞에 배경·산출물을 붙입니다.' },
+ { re:/노력하겠음|최선을 다하겠음|만전을 기하겠음|차질 없이 추진|철저히 관리/g, to:'{정량 목표} 확보',
+   why:'검증할 수 없는 다짐입니다. 무엇을 언제까지 몇 건 하는지로 바꿉니다.' },
+
+ { re:/(^|[\s(])(매우|아주|굉장히|상당히|크게|활발히|적극적으로|적극|지속적으로|전사적으로|보다|더욱|한층)\s+/g,
+   to:'$1', why:'수식 부사는 수치를 대신하지 못합니다.' },
+ { re:/(빠르게 변화하는|급변하는|그 어느 때보다|혁신적인|혁신적으로|획기적인|획기적으로|유기적으로|다각적으로|총체적으로)\s*/g,
+   to:'', why:'근거 없이 붙는 상투어입니다. 임원은 형용사가 아니라 수치를 읽습니다.' },
+ { re:/\s*(라고 할 수 있음|라 할 수 있음|것이 무엇보다 중요함?|궁극적으로|결론적으로|종합적으로 볼 때)/g,
+   to:'', why:'결론을 뒤로 미루는 신호어입니다. 두괄식과 충돌합니다.' },
+ { re:/\s*(으로|로)\s*직결(됨|되어|되는)?/g, to:'', cond:s => /→/.test(s),
+   why:'화살표가 이미 인과를 표시합니다. "직결"은 강조어일 뿐 정보를 더하지 않습니다.' },
+ { re:/의 경우,\s*/g, to:' ', why:'"~의 경우"는 문장을 늘리기만 합니다.' },
+ { re:/에 대한 /g, to:' ', only:'A', why:'"~에 대한"은 대상을 흐리게 합니다. 명사를 직접 붙입니다.' },
+ { re:/위하여/g, to:'위해', why:'문어투를 줄입니다.' },
+ { re:/에 있어서 |에 있어 /g, to:'에서 ', why:'일본어 번역투를 우리말 어순으로 바꿉니다.' },
+ { re:/(추진|진행|검토|운영)하고 있음/g, to:'$1 중', why:'개조식으로 압축합니다.' },
+ { re:/되어짐|되어지는|되어진/g, to:'됨', why:'이중피동을 능동 명사형으로 바꿉니다.' },
+ { re:/([함음])으로서(?![는가의])/g, to:'$1으로써', why:'수단·방법 자리이므로 "으로써"가 맞습니다.' },
+
+ { re:/(가장\s*)?(미흡|저조)한/g, to:'최하위', cond:s => /\d[\d,]*\s?위/.test(s),
+   why:'순위 수치와 나란히 놓이면 "미흡"은 약합니다. 수치가 말하는 강도에 어휘를 맞춥니다.' },
+ { re:/미흡|저조/g, to:'최하위', cond:s => /\d[\d,]*\s?위/.test(s),
+   why:'순위 수치와 나란히 놓이면 "미흡"은 약합니다. 수치가 말하는 강도에 어휘를 맞춥니다.' },
+ { re:/다양한 |여러 가지 |여러가지 |각종 |폭넓은 /g, to:'{n}개 ',
+   why:'대상 수를 숨기는 말입니다. 세어서 적습니다.' },
+ { re:/리스크 헷지|리스크 헤지|발생가능성 차단|리스크 최소화/g, to:'{손실 항목} {수치} 차단',
+   why:'무엇이 얼마나 줄어드는지로 바꿉니다.' },
+ { re:/이슈별 개선 이행 마일스톤|관리 체계 고도화|체계적 관리 강화/g, to:'{매뉴얼·데이터셋·평가표 등 산출물}',
+   why:'산출물은 BY27이 끝났을 때 손에 남는 물건이어야 합니다.' },
+ { re:/(선제적\s*)?대응 필요\s*$/g, to:'{미대응 시 손실: 입점 지연·계약 갱신 거절 등}', only:'A',
+   why:'"대응 필요"는 무엇이 손해인지 말하지 않습니다.' },
+
+ { re:/=>|->|⇨|➡/g, to:'→', why:'화살표는 전각 →으로 통일합니다.', img:false },
+ { re:/ㆍ/g, to:'·', why:'아래아(ㆍ)와 가운뎃점(·)이 섞이면 표에서 폭이 달라 보입니다.', img:false },
+ { re:/(\d[\d,.]*)\s?(억|조|만)원/g, to:'$1$2 원', why:'단위명사 "원"은 띄어 씁니다.', img:false },
+ { re:/20(\d{2})년\s?(\d{1,2})월/g, to:(m,y,mo) => '′' + y + '. ' + String(mo).padStart(2,'0'),
+   why:'연도 표기는 ′26. 09 형식으로 통일합니다.' },
+ /* 단어 전체를 잡습니다. 앞 한 글자만 잡으면 "축율 → 축률"처럼 토막으로 표시됩니다 */
+ { re:/([가-힣]+)(율|률)(?![가-힣])/g, to:(m,p) => p + (/[가-힣]$/.test(p) && (jong(p.slice(-1))===0||jong(p.slice(-1))===4) ? '율' : '률'),
+   cond:s => { const m = s.match(/([가-힣]+)(율|률)(?![가-힣])/);
+               return !!m && m[2] !== ((jong(m[1].slice(-1))===0||jong(m[1].slice(-1))===4)?'율':'률'); },
+   why:'앞 글자 받침이 없거나 ㄴ이면 "율", 그 밖이면 "률"입니다(구축률·달성률 / 개선율).' },
+ { re:/메뉴얼/g, to:'매뉴얼', why:'표준 외래어 표기입니다.' },
+ { re:/Global Reporting Index/gi, to:'Global Reporting Initiative', why:'GRI의 정식명입니다.' },
+ { label:'문장 끝 마침표', re:/([가-힣])\.\s*$/g, to:'$1', why:'개조식 항목은 마침표를 찍지 않습니다.', img:false },
+];
+
+/* 자동으로 못 고치고 사람이 판단해야 하는 것 — 카드 아래 "더 볼 것"에 붙습니다 */
+const CHECKS = [
+ { id:'sowhat', hard:true, fn:s => {
+     if (!/(부재|미흡|필요|부족|불가|미확보|미수립|한계|저하)\s*$/.test(s.trim()) || /→/.test(s)) return null;
+     return '결핍만 적고 그래서 무엇이 문제인지가 없습니다. 미대응 시 손실을 금액·기한·범위로 이어 붙이세요.'; }},
+ { id:'label', hard:true, fn:s => {
+     if (!/^\s*[\[(]?\s*(외부|대외)\s*[\])]/.test(s.trim())) return null;
+     const m = s.split('→')[0].match(/자사|당사|우리|\bAP\b|\bAPH\b/);
+     return m ? `(외부) 자리에 "${m[0]}" 주어가 있습니다. 우리 사정은 (내부)로 옮기세요.` : null; }},
+ { id:'promise', hard:true, fn:s =>
+     /제로화|100% 방지|완전 차단|반드시 달성/.test(s)
+       ? '심사기관·규제기관이 판정하는 결과를 우리가 보증하는 형태입니다. 통제 가능한 지표(예: 부적합 Critical 0건)로 바꾸세요.' : null },
+ { id:'stage', hard:true, fn:s => {
+     if (!/(CSDDD|PPWR|ESPR|DPP|KSSB|SBTi|GRI|SMETA|LkSG|실사법안|의무공시)/.test(s)) return null;
+     if (!/[′'’]\d{2}|20\d{2}/.test(s)) return null;
+     return /(발의|입법예고|공포|시행|적용|개정|발효|종료)/.test(s)
+       ? null : '제도명에 연도만 있고 단계가 없습니다. 발의·공포·시행 중 어느 것인지 밝히세요.'; }},
+ { id:'ratio', fn:s => {
+     if (!/\d+\s?%\s*(단축|절감|개선|감축|감소|증가|향상)/.test(s)) return null;
+     return /\d[\d,.]*\s?[가-힣A-Za-z]*\s*→\s*\d/.test(s)
+       ? null : '비율만 있으면 규모를 알 수 없습니다. 절대값 전후를 병기하세요(80% 단축, 5일 → 1일).'; }},
+ { id:'scope', fn:s => {
+     const m = s.match(/최초|전사|전 제품|100%/);
+     if (!m) return null;
+     return /(국내|민간기업|해외법인|사업장|브랜드|대상|기준|범위|계열사|연결|이슈|항목|과제|부서|법인|품목|국가|협력사|SKU)/.test(s)
+       ? null : `"${m[0]}" 앞에 범위 한정어가 없습니다. 어디까지인지 밝히지 않으면 방어가 어렵습니다.`; }},
+ { id:'abstract', fn:s => {
+     const A = [['운영 효율화','무엇의 효율이 어떤 지표로 얼마나 개선되는가'],['효율화','무엇이 얼마나 줄어드는가'],
+       ['체계 강화','무엇이 없다가 무엇이 생기는가'],['경쟁력 강화','어떤 지표에서 얼마나 올라가는가'],
+       ['리스크 존재','그래서 무엇이 문제인가'],['기반 마련','무엇이 손에 남는가'],['기반 확보','무엇이 손에 남는가'],
+       ['고도화','기존 방식과 무엇이 달라지는가'],['최적화','무엇을 기준으로 얼마나 좋아지는가'],
+       ['활성화','몇 건에서 몇 건으로 늘어나는가'],['제고','어떤 지표가 얼마에서 얼마로 올라가는가'],
+       ['내재화','누가 무엇을 직접 하게 되는가']];
+     const h = A.find(x => s.includes(x[0]));
+     return (h && !NUM.test(s)) ? `"${h[0]}" — ${h[1]}? 수치가 없으면 다음 보고에서 달성 여부를 판정할 수 없습니다.` : null; }},
+ { id:'conn', fn:s => {
+     const n = (s.match(/(하여|로 인해|에 따라|함으로써|통해|통한|되면서|므로)/g) || []).length;
+     return n >= 2 ? `연결어미가 ${n}번 들어가 원인과 결과가 흐려집니다. 하나는 화살표(→)로 끊으세요.` : null; }},
+ { id:'colon', fn:s => {
+     const i = s.indexOf(':'); if (i < 0) return null;
+     const a = new Set(s.slice(0,i).match(/[가-힣]{2,}/g) || []);
+     const d = [...new Set((s.slice(i+1).match(/[가-힣]{2,}/g) || []).filter(w => a.has(w)))];
+     return d.length >= 2 ? `콜론 앞뒤에 "${d.slice(0,2).join(', ')}"가 되풀이됩니다. 뒤쪽을 지우세요.` : null; }},
+ { id:'yet', fn:s => {
+     if (!/(하였으나|했으나|하지만|이지만|였지만)/.test(s)) return null;
+     const tail = s.split(/하였으나|했으나|하지만|이지만|였지만/)[1] || '';
+     return /(부재|불가|미흡|없음|어려움|한계|못|미확보|미수립|저하)/.test(tail)
+       ? null : '"~하였으나" 앞뒤가 실제로 대립하는지 확인하세요. 대립이 아니면 화살표(→)가 맞습니다.'; }},
+ { id:'width', img:false, whole:true, fn:s => {
+     if (s.includes('|') || /(^|\s)\/\s/.test(s) || /^\s*\*/.test(s)) return null;
+     const w = ptWidth(s.replace(/\*\*/g,'').replace(/^\s*[-·*]\s*/,''));
+     /* 줄마다 pt 값이 달라 지적문이 전부 달라지면 "문서 전체에서" 목록이 이것만으로 찹니다.
+        실원고 회귀에서 24줄짜리 목록의 19줄이 이 지적이었습니다. 문구는 고정하고
+        가장 긴 줄만 n 으로 넘겨 한 줄로 합칩니다. */
+     return w > 555 ? { t:'본문 한 줄(555pt)을 넘는 줄이 있습니다. 줄이거나 두 항목으로 나누세요.', n:Math.round(w) } : null; }},
+ { id:'goalbold', img:false, whole:true, fn:s => {
+     if (!/^\s*[\[(]?\s*목표/.test(s.trim())) return null;
+     const b = s.replace(/^\s*[\[(]?\s*목표\s*[\])：:|]?\s*/,'');
+     return (/\*\*/.test(b) || b.trim().length < 4) ? null : '목표 문장은 전문을 **굵게** 표기합니다.'; }},
+ { id:'goalmeans', fn:s => {
+     if (!/^\s*[\[(]?\s*목표/.test(s.trim())) return null;
+     if (NUM.test(s)) return null;
+     return /(구축|수립|확립|마련|전환|정립|도입)\s*$/.test(s.replace(/\*\*/g,'').trim())
+       ? '"체계 구축"은 수단입니다. 그것으로 무엇이 좋아지는지가 없으면 목표가 아닙니다.' : null; }},
+];
+
+/* 문서 전체를 봐야 잡히는 것 */
+const ALIASES = [
+ [/\bBT\b/, /오산/, 'BT ↔ 오산'], [/HnB|HNB/, /대전/, 'HnB ↔ 대전'], [/\bCV\b/, /코스비전/, 'CV ↔ 코스비전'],
+ [/리테일러/, /유통사/, '리테일러 ↔ 유통사'], [/자사/, /당사|저희|우리 회사/, '자사 ↔ 당사'],
+ [/협력사/, /파트너사|공급사|벤더/, '협력사 ↔ 파트너사'], [/온실가스/, /\bGHG\b/, '온실가스 ↔ GHG'],
+ [/사업장/, /공장|생산기지/, '사업장 ↔ 공장'], [/\/년|연간/, /\/年/, '/년 ↔ /年'],
+ [/[′'’]\d{2}\s?[.\-]/, /20\d{2}\s?년\s?\d{1,2}\s?월/, '′26.08 ↔ 2026년 8월'],
+];
+const KNOWN = ['EU','AI','ESG','RE100','LCA','CDP','GRI','SKU','ROI','VOC','DB','BY','BH','PPA','REC','EPR',
+ 'APH','HR','KPI','CEO','ISO','UN','OECD','ILO','GHG','IT','PDF','SAQ','PCR','BM','CV','BT','HNB','QR',
+ 'API','IR','PR','NGO','TF','STEP','AP','AX','SR','PCF','LCI'];
+
+function docNotes(text){
+  const T = text.replace(/\*\*/g,''), out = [];
+  for (const a of ALIASES)
+    if (a[0].test(T) && a[1].test(T))
+      out.push(`<b>표기 혼용</b> ${a[2]} — 같은 대상을 두 이름으로 부르고 있습니다. 하나로 통일하세요.`);
+
+  const abbr = [...new Set((T.match(/\b[A-Z][A-Za-z]*[A-Z][A-Za-z0-9]{0,6}\b/g) || []))]
+    .filter(a => a.length >= 3 && KNOWN.indexOf(a.toUpperCase()) < 0 && !/^(BY|BH|FY|Q)\d*$/i.test(a))
+    .filter(a => !new RegExp('\\*[^\\n]{0,100}' + a + '|' + a + '\\s*\\(').test(T))
+    .filter(a => !FROM_IMAGE || (T.split(a).length - 1) >= 2);
+  if (abbr.length)
+    out.push(`<b>약어 각주 없음</b> ${abbr.slice(0,6).join(', ')} — 최초 등장 표 아래 * 로 원어와 정의를 다세요.`);
+
+  const lines = text.split('\n');
+  const goal = lines.find(l => /^\s*[\[(]?\s*목표/.test(l));
+  if (goal){
+    const gt = [...new Set((goal.replace(/\*\*/g,'').match(/[가-힣]{2,}/g) || []))]
+      .filter(w => !/^(목표|위해|통해|기준|대비|확보|구축)$/.test(w));
+    if (gt.length >= 3){
+      for (const l of lines){
+        if (l === goal || !l.trim() || /^\s*[\[(]?\s*목표/.test(l)) continue;
+        const hit = gt.filter(w => l.indexOf(w) >= 0).length;
+        if (hit / gt.length >= 0.6){
+          out.push(`<b>목표와 과제가 겹칩니다</b> 목표의 핵심어 ${hit}/${gt.length}개가 "${esc(l.trim().slice(0,24))}…"와 같습니다. 목표는 한 단계 위 표현이어야 합니다.`);
+          break;
+        }
+      }
+    }
+  }
+  if (T.length > 200 && !/\||\[(로드맵|조직도|프로세스|현황표|매트릭스|도식)\]|STEP\s*\d/i.test(text))
+    out.push('<b>도식이 없습니다</b> 현황표·로드맵·프로세스 중 하나는 넣으세요. 텍스트만 있는 장표는 지양합니다.');
+  if (/배경/.test(T) && !(/\(외부\)|\(대외\)/.test(T) && /\(내부\)|\(대내\)/.test(T)))
+    out.push('<b>배경이 한 축뿐입니다</b> (외부) 규제·요구와 (내부) 우리 현황을 나눠 적으세요.');
+  return out;
+}
+
+/* 임원 피드백 3요소 — 빠진 것만 한 줄로 */
+function missing(T){
+  const m = [];
+  if (!(/규제|지침|법안|법제화|의무|공시|요구|심사|실사|표준/.test(T) && /[′'’]\d{2}|20\d{2}|BY\d{2}/.test(T)))
+    m.push('배경(규제·시행시점)');
+  if (!(/(미대응|미확보|불가|손실|과징금|중단|지연|미흡|저하)/.test(T) && NUM.test(T)))
+    m.push('중요성(미대응 손실)');
+  if (!/(체계|가이드|플레이북|플랫폼|데이터셋|매뉴얼|로드맵|프로세스|세트|매트릭스|평가표)/.test(T))
+    m.push('산출물');
+  if ((T.match(new RegExp(NUM.source,'g')) || []).length < 2) m.push('수치');
+  return m;
+}
+
+/* ==========================================================
+   2. 고치기
+   ========================================================== */
+function tidy(t){
+  return t.replace(/\s{2,}/g,' ').replace(/\(\s+/g,'(').replace(/\s+\)/g,')')
+    .replace(/\s+([,·])/g,'$1').replace(/\s*→\s*/g,' → ')
+    .replace(/(하|되)는\s*$/,'')
+    /* 매달린 조사를 떼는 자리입니다. 붙어 있는 조사와 낱말의 끝음절은 사전 없이 가릴 수
+       없어서, 예전에는 "확인 불가 → 확인 불", "타당성평가 → 타당성평", "부담 증가 → 부담 증"
+       처럼 멀쩡한 낱말을 잘랐습니다(실원고 24편에서 17건, 이로운 경우 0건).
+       띄어 놓인 조사만 진짜 매달린 것이므로 그 경우로 좁힙니다. */
+    .replace(/\s(을|를|이|가|은|는)\s*$/,'')
+    .replace(/[,·]\s*$/,'').trim();
+}
+function applyFixes(t, mode){
+  const log = []; let out = t;
+  for (const r of FIXES){
+    if (r.only && r.only !== mode) continue;
+    if (r.img === false && FROM_IMAGE) continue;
+    if (r.cond && !r.cond(out)) continue;
+    const re = new RegExp(r.re.source, r.re.flags);
+    const hits = out.match(re); if (!hits) continue;
+    const before = out; out = out.replace(re, r.to); if (out === before) continue;
+    /* 전역 정규식은 이미 맞게 쓴 낱말까지 함께 집어 옵니다. 율/률 규칙이 한 구간에서
+       "달성율, 개선율, 해소율 → 달성률"로 적혀, 맞는 개선율·해소율까지 고치라고
+       말한 적이 있습니다. 실제로 값이 바뀌는 낱말만 남깁니다. */
+    const sub = h => h.replace(new RegExp(r.re.source), r.to);
+    const moved = [...new Set(hits.filter(h => sub(h) !== h).map(x => x.trim()).filter(Boolean))];
+    const shown = moved.length ? moved : [...new Set(hits.map(x => x.trim()).filter(Boolean))];
+    const from = r.label || shown.slice(0,3).join(', ');
+    /* 역참조($1)가 든 치환은 실제 바뀐 결과를 보여 줍니다.
+       예전에는 무조건 null로 두어 "함으로서 삭제"처럼 사실과 다르게 적혔습니다.
+       결과가 비면(부사 제거 등) 그대로 "삭제"로 남깁니다. */
+    let to = null;
+    if (typeof r.to === 'string' && !/\$\d/.test(r.to)) to = r.to;
+    else if (!r.label){
+      const head = shown[0] || hits[0];
+      const one = sub(head).trim();
+      if (one && one !== head.trim()) to = one;
+    }
+    /* to 가 공백 한 칸이면("에 대한 " → " ") 화살표 뒤가 비어 보입니다. 지움으로 적습니다 */
+    if (typeof to === 'string' && !to.trim()) to = null;
+    /* 같은 규칙이 여러 번 걸리면 한 줄로 합칩니다. 다만 기준은 이유 문구가 아니라
+       규칙 자체입니다 — 외래어 표기처럼 여러 규칙이 같은 문구를 쓰면
+       "메세지, 타겟 → 메시지"처럼 엉뚱하게 묶였습니다. */
+    const prev = log.find(x => x.r === r);
+    if (prev){ if (prev.from.indexOf(from) < 0) prev.from += ', ' + from; }
+    else log.push({ from:from, to:to, why:r.why, r:r });
+  }
+  return { text: tidy(out), log:log };
+}
+
+/* 제목·표 라벨 줄 — 구조 이동을 적용하지 않습니다.
+   "1. 대응 평가 체계 구축", "2) 글로벌 …" 같은 아라비아 숫자 번호도 제목입니다
+   (실원고 회귀에서 여기에 "{배경}이므로 …"가 붙던 것을 막습니다). */
+const isHead = t => /^\s*(\[[^\]]{1,12}\]|[①-⑳]|[Ⅰ-Ⅹ]\s*[.·]|\d{1,2}\s*[.)]\s|[가나다라마바사아자차]\s*[.)]\s|전략목표|핵심결과|핵심요약|구분|세부\s*과제)/.test(t.trim());
+
+/* 구조를 옮기는 네 가지 — A안의 이름이 됩니다 */
+function mvFootnote(seg, start, text){
+  const lines = text.split('\n');
+  const li = text.slice(0, start).split('\n').length - 1;
+  for (let i = li; i < Math.min(li + 4, lines.length); i++){
+    const fn = lines[i].trim();
+    if (!/^\*/.test(fn)) continue;
+    const c = fn.indexOf(':'); if (c < 0) continue;
+    const head = fn.slice(1,c).trim(), body = fn.slice(c+1).trim();
+    const nums = body.match(/\d[\d,.]*\s?(위|%|억|조|만|건|개|명|개국|배)/g) || [];
+    if (nums.length < 2) continue;
+    const name = head.replace(/\s*\(.*?\)\s*/,' ').trim();
+    const ins = '(' + name + '* ' + body.replace(/아모레퍼시픽\s*/,'').replace(/\s*vs\.?\s*/g,' / ') + ')';
+    /* 본문에 있던 각주 표시(*)는 괄호 안으로 옮겨가므로 원래 자리에서는 지웁니다 */
+    seg = seg.replace(/\*(?=\s*→|\s*$)/, '').replace(/\s+$/,'');
+    return { label:'근거 수치를 본문으로',
+      text: seg.indexOf('→') >= 0 ? seg.replace(/\s*→/, ins + ' →') : seg + ' ' + ins,
+      fnFrom: fn, fnTo: '* ' + head,
+      why:`순위·수치가 이 항목의 핵심 근거입니다. 주석에 두면 주장만 본문에 남고 근거는 시선 밖으로 밀립니다. 주석에는 지표가 무엇인지만 남겼습니다.` };
+  }
+  return null;
+}
+function mvConnect(t){
+  const body = t.replace(/^\s*[-·*]\s*/,'');
+  if (!/(구축|추진|수립|개발|운영|도입|정립|확대|배포|발간|실시|점검|개선)\s*$/.test(body)) return null;
+  if (/→|이므로|에 따라|위해|위한/.test(body)) return null;
+  /* 사업계획의 세부과제는 원래 맨 실행형으로 적고 배경은 배경 장표에 둡니다.
+     실원고 23편에서 533카드 중 202카드에 이것이 붙어 A안이 빈칸 안내로만 채워졌고,
+     최종 승인본도 이런 항목("중장기 감축 로드맵 수립")을 그대로 두었습니다.
+     그래서 정말 맥락이 하나도 없는 상위 문장에만 붙입니다(202 → 48). */
+  if (/^\s*[-·*✓]/.test(t)) return null;                       /* 하위 불릿은 원래 짧게 씁니다 */
+  if (/(대비|통해|통한|기반|중심|반영|고려|맞춰|활용|따른|목적|위하여)/.test(body)) return null;  /* 이미 까닭·수단이 있음 */
+  if (/\d/.test(body)) return null;                             /* 수치·연도가 있으면 배경이 서 있음 */
+  const lead = (t.match(/^\s*[-·*]\s*/) || [''])[0];
+  return { label:'실행을 연결형으로',
+    text: lead + '{배경: 규제·요구 + 시행시점}이므로 {산출물} 확보를 위해 ' + body,
+    why:'실행만 남은 항목입니다. "(배경)이므로 (산출물) 확보를 위해 (실행)" 형태로 바꾸고 채울 자리를 남겼습니다.' };
+}
+function mvArrow(t){
+  const re = /(.{6,}?)(됨에 따라|함에 따라|에 따라|이므로|으므로|므로|되면서)\s+(?=\S)/;
+  const m = t.match(re); if (!m) return null;
+  const ai = t.indexOf('→'); if (ai >= 0 && ai < m.index) return null;
+  return { label:'인과를 화살표로',
+    text: t.replace(re, (all,a) => a.trim().replace(/([가-힣]+)(이|가)\s+/,'$1 ') + ' → '),
+    why:'접속절을 화살표로 바꿔 원인과 결과가 한눈에 갈리게 했습니다. 보고자료의 기본 문형입니다.' };
+}
+function mvEffect(t){
+  if (/→/.test(t)) return null;
+  /* 배경(외부·내부) 서술에만 붙입니다. 성과·실행 문장에 붙이면 군더더기가 됩니다.
+     실제 원고 56구간 중 26구간에 붙던 것을 이 조건으로 좁혔습니다. */
+  const bg = /\((외부|내부)\)/.test(t) ||
+             /(최하위|미흡|한계|부족|격차|산재|저하|어려움|없음|불가능|수작업|중복)/.test(t);
+  if (!bg) return null;
+  /* 손실·영향이 이미 문장 안에 있으면 so what은 성립합니다 */
+  if (/(손실|리스크|벌과금|과징금|거절|중단|불이익|미대응|기회|이슈)/.test(t)) return null;
+  /* 실행·성과로 닫는 문장은 배경이 아닙니다 */
+  if (/(필요|예상|불가|저하|손실|기회|확보|차단|편입|거절|지연|관리|달성|절감|구축|추진|개선|완료|운영|지원|전환|도입|제고|단축|유지|대응)\s*$/.test(t.trim())) return null;
+  return { label:'결과(so what) 추가',
+    text: t.replace(/\s*$/,'') + ' → {미대응 시 손실: 금액/기한/범위}',
+    why:'미대응 결과가 문장 안에 있어야 so what이 성립합니다. 채울 자리를 만들어 두었습니다.' };
+}
+
+function makeOne(seg, start, text){
+  const orig = seg;
+  const B = applyFixes(orig, 'B');
+  const p1 = applyFixes(orig, 'A');
+  let a = p1.text, mv = null, fn = null;
+
+  /* 제목·라벨 줄에는 구조를 옮기지 않습니다.
+     "① … 체계 구축" 같은 핵심결과 제목에 "{배경}이므로 …"를 붙이면 말이 되지 않습니다. */
+  if (!isHead(orig)){
+    const f = mvFootnote(a, start, text);
+    if (f){ a = f.text; fn = { from:f.fnFrom, to:f.fnTo }; mv = f; }
+    const c = mvConnect(a);
+    if (c){ a = c.text; mv = mv || c; }
+    else {
+      const ar = mvArrow(a); if (ar){ a = ar.text; mv = mv || ar; }
+      const ef = mvEffect(a); if (ef){ a = ef.text; mv = mv || ef; }
+    }
+  }
+  const p2 = applyFixes(a, 'A'); a = p2.text;
+
+  const adj = [];
+  for (const e of [].concat(B.log, p1.log, p2.log)){
+    /* B안·A안 두 번 돌면서 같은 규칙이 두 번 걸리므로 합칩니다.
+       여기서도 기준은 이유 문구가 아니라 규칙 자체입니다 */
+    const prev = adj.find(x => (e.r ? x.r === e.r : x.why === e.why));
+    if (prev){ if (prev.from.indexOf(e.from) < 0) prev.from += ', ' + e.from; }
+    else adj.push(Object.assign({}, e));
+  }
+
+  const same = a === B.text;
+  /* 고친 것이 하나도 없는 구간 — 수정안을 보이면 원문을 그대로 다시 읽히게 됩니다.
+     "더 볼 것"만 남기고 수정안·고친 이유는 감춥니다. */
+  const noop = same && a === orig && !adj.length;
+  const why = [];
+  if (mv) why.push(mv.why);
+  const saved = ptWidth(orig.replace(/\*\*/g,'')) - ptWidth(a.replace(/\*\*/g,''));
+  if (!same && saved > 40) why.push('원문보다 약 ' + Math.round(saved/9.7) + '자 짧아 본문 한 줄(555pt) 안에 들어옵니다.');
+  if (same && !noop) why.push('구조를 옮길 자리가 없어 표현만 정리했습니다. 배경·산출물은 앞뒤 문장에서 채워야 합니다.');
+
+  const notes = [];
+  for (const c2 of CHECKS){
+    if (c2.whole) continue;
+    if (c2.img === false && FROM_IMAGE) continue;
+    const r = c2.fn(orig);
+    if (r) notes.push({ t:r, hard:!!c2.hard });
+  }
+  const unsure = [];
+  const ph = [...new Set((a.match(/\{[^}]+\}/g) || []))];
+  if (ph.length) unsure.push('빈 자리 ' + ph.join(' , ') + ' 는 원문에 없는 값이라 만들지 않았습니다. 실제 수치·대상·기한으로 채워 주세요.');
+  if (/\d[\d,]*\s?위/.test(a)) unsure.push('순위는 평가 연도와 동점 처리에 따라 달라집니다. 본문으로 올리면 노출도가 높아지니 원자료 대조와 기준 연도 확인을 권합니다.');
+  if (/\d[\d,.]*\s?(억|조|%)/.test(orig) && !/기준|출처|\*|[′'’]\d{2}/.test(orig))
+    unsure.push('금액·비율에 기준 시점이나 출처가 없습니다. "(′26년 기준)" 같은 근거를 덧붙이세요.');
+
+  return { orig:orig, a:a, b:B.text, same:same, noop:noop, name: mv ? mv.label : '표현만 정리',
+           fn:fn, why:why, adj:adj, notes:notes, unsure:unsure };
+}
+
+/* ==========================================================
+   3. 구간 나누기 · 그리기
+   ========================================================== */
+function segments(text){
+  const out = []; let off = 0;
+  for (const raw of text.split('\n')){
+    if (raw.trim()){
+      for (const c of CHECKS){
+        if (!c.whole) continue;
+        if (c.img === false && FROM_IMAGE) continue;
+        const r = c.fn(raw);
+        /* 지적문이 줄마다 달라지지 않게, 수치는 문구에 섞지 않고 n 으로 따로 받습니다 */
+        if (r) out.wholeNotes = (out.wholeNotes || [])
+          .concat([{ line:raw.trim(), t:(r.t || r), n:r.n }]);
+      }
+      const parts = /[|]|(^|\s)\/\s/.test(raw) ? raw.split(/[|]|(?<=\s)\/(?=\s)/) : [raw];
+      let u = off;
+      for (const p of parts){
+        if (p.trim().length >= 12 && !/^\s*\*/.test(p)) out.push({ s:u, t:p.trim() });
+        u += p.length + 1;
+      }
+    }
+    off += raw.length + 1;
+  }
+  return out;
+}
+
+let CARDS = [];
+function run(){
+  const text = $('#src').value;
+  if (!text.trim()){ $('#out').innerHTML = ''; return; }
+
+  const segs = segments(text);
+  CARDS = segs.map(s => makeOne(s.t, s.s, text))
+              .filter(c => c.adj.length || c.notes.length || !c.same);
+  const docs = docNotes(text);
+  const miss = missing(text.replace(/\*\*/g,''));
+  const wholeNotes = segs.wholeNotes || [];
+
+  let h = '<div class="head"><b>' + (CARDS.length ? CARDS.length + '개 구간' : '고칠 곳 없음') + '</b>';
+  if (miss.length) h += '<span class="miss">빠진 요소: ' + miss.join(' · ') + '</span>';
+  h += '</div>';
+
+  if (!CARDS.length && !docs.length && !wholeNotes.length)
+    h += '<div class="seg"><div class="none">고칠 곳을 찾지 못했습니다.</div></div>';
+
+  const ph = s => esc(s).replace(/\{([^}]+)\}/g, '<u class="ph">{$1}</u>');
+
+  CARDS.forEach((c, i) => {
+    h += '<div class="seg" data-n="' + (i + 1) + '">';
+    h += '<div class="orig">' + esc(c.orig) + '</div>';
+    if (c.noop){
+      /* 고친 것이 없는 구간: 원문과 "더 볼 것"만 */
+    } else if (c.same){
+      h += '<div class="opt best"><div class="nm">수정안<button data-cp="' + i + '-a">복사</button></div>' +
+           '<div class="tx">' + ph(c.a) + '</div></div>';
+    } else {
+      h += '<div class="opt best"><div class="nm">A. ' + esc(c.name) +
+           '<span class="rec">권장</span><button data-cp="' + i + '-a">복사</button></div>' +
+           '<div class="tx">' + ph(c.a) + '</div>' +
+           (c.fn ? '<div class="fnote">주석 → <b>' + esc(c.fn.to) + '</b></div>' : '') + '</div>';
+      h += '<div class="opt"><div class="nm">B. 원 구조 유지, 축약만<button data-cp="' + i + '-b">복사</button></div>' +
+           '<div class="tx">' + ph(c.b) + '</div></div>';
+    }
+    if (c.why.length)
+      h += '<div class="blk"><h4>' + (c.same ? '이렇게 고친 이유' : 'A안을 권하는 이유') + '</h4><p>' +
+           c.why.map(esc).join(' ') + '</p></div>';
+    if (c.adj.length)
+      h += '<div class="blk"><h4>조정한 부분</h4><ol>' + c.adj.slice(0,7).map(x =>
+           '<li><span class="f">' + esc(x.from) + '</span>' +
+           (x.to ? '<i class="ar">→</i><span class="t">' + esc(x.to) + '</span>'
+                 : '<i class="ar">지움</i>') +
+           '<span class="wy">' + esc(x.why) + '</span></li>').join('') + '</ol></div>';
+    if (c.notes.length)
+      h += '<div class="blk"><h4>더 볼 것</h4><ul>' +
+           c.notes.map(n => '<li>' + esc(n.t) + '</li>').join('') + '</ul></div>';
+    if (c.unsure.length)
+      h += '<div class="unsure"><h4>확실하지 않은 부분</h4><ul>' +
+           c.unsure.map(u => '<li>' + esc(u) + '</li>').join('') + '</ul></div>';
+    h += '</div>';
+  });
+
+  /* 같은 지적이 줄마다 반복되면 목록이 길어지기만 합니다. 하나로 합치고 몇 곳인지만 붙입니다 */
+  const cnt = new Map();
+  wholeNotes.forEach(w => {
+    const e = cnt.get(w.t) || { n:0, max:0 };
+    e.n++; if (w.n > e.max) e.max = w.n;
+    cnt.set(w.t, e);
+  });
+  const all = [...cnt].map(([t, e]) => esc(t) + (e.n > 1 ? ' <b>' + e.n + '곳</b>' : '') +
+    (e.max ? ' — 가장 긴 줄 ' + e.max + 'pt(약 ' + Math.round((e.max - 555) / 9.7) + '자 초과)' : '')).concat(docs);
+  if (all.length)
+    h += '<div class="docbox"><h4>문서 전체에서</h4><ul>' +
+         all.map(x => '<li>' + x + '</li>').join('') + '</ul></div>';
+
+  $('#out').innerHTML = h;
+  document.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => {
+    const p = b.dataset.cp.split('-');
+    copy(p[1] === 'a' ? CARDS[p[0]].a : CARDS[p[0]].b, b);
+  });
+}
+
+function copy(t, btn){
+  const ok = () => { if (btn){ const o = btn.textContent; btn.textContent = '복사됨'; setTimeout(() => btn.textContent = o, 1200); } };
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, () => alert(t));
+  else alert(t);
+}
+
+/* 판단이 필요한 재작성은 원고·기준을 묶어 넘깁니다 */
+function promptText(){
+  return '아래 보고자료 문장을 압축안 두 가지(A: 구조 재구성 / B: 원 구조 유지·축약)로 고쳐 주세요.\n' +
+'각 안 뒤에 권장 이유, 조정한 부분, 확실하지 않은 부분을 적어 주세요.\n\n' +
+'[기준]\n' +
+'- 개조식 명사형 종결, 두괄식. "~하겠음" 단독 금지 → "(배경)이므로 (산출물) 확보를 위해 (실행)"\n' +
+'- 배경은 (외부) 규제·요구 + 단계·시행시점 / (내부) 우리 현황·갭 두 축\n' +
+'- 추상 표현(효율화·강화·고도화·최적화·제고·기반 마련) 금지, 지표와 수치로\n' +
+'- 비율은 절대값 병기(80% 단축, 5일→1일). 최초·전사·100%에는 범위 한정어\n' +
+'- (외부) 자리에 자사·AP·APH 주어 금지. 제로화·100% 방지 같은 통제 불가 약속 금지\n' +
+'- 표기: 화살표 → , 가운뎃점 · , 연도 ′26. 09 , 금액 "1.5조 원"\n' +
+'- 목표 문장은 전문 볼드. 본문 한 줄은 한글 약 57자 이내\n\n' +
+'[지켜 주세요]\n' +
+'- 원문에 없는 사실·수치를 만들지 말 것. 필요하면 [확인필요]로 표시\n' +
+'- 전면 재작성 금지, 최소 수정\n' +
+'- 확신이 없으면 "확실하지 않음"을 밝힐 것\n\n' +
+'[원고]\n' + $('#src').value;
+}
+
+/* ==========================================================
+   4. 파일 읽기 · 알림
+   ==========================================================
+   캡쳐 이미지 OCR(tesseract.js)은 웹페이지 판에서 뺐습니다 — 이 페이지의 보안 정책이
+   라이브러리의 런타임 내려받기(wasm 코어, 7MB 한글 모델)를 막습니다.
+   실측에서도 같은 장표가 OCR 로는 카드 2개, docx 로는 53구간이었습니다. */
+let busy = false;
+
+function note(t, show){ const m = $('#msg'); m.innerHTML = t || ''; m.style.display = show ? 'block' : 'none'; }
+
+/* Word 붙여넣기 → 셀 구분·굵기 유지 */
+function fromHTML(html){
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('style,script,meta,link').forEach(e => e.remove());
+  const bold = el => {
+    if (el.nodeName === 'B' || el.nodeName === 'STRONG') return true;
+    const w = ((el.getAttribute && el.getAttribute('style')) || '').match(/font-weight\s*:\s*(\d+|bold)/i);
+    return !!w && (w[1] === 'bold' || parseInt(w[1],10) >= 600);
+  };
+  function walk(n, b){
+    if (n.nodeType === 3) return n.textContent.replace(/\s+/g,' ');
+    if (n.nodeType !== 1) return '';
+    const nm = n.nodeName, bb = b || bold(n);
+    if (nm === 'TABLE') return '\n' + [...n.querySelectorAll('tr')].map(tr =>
+      [...tr.children].map(td => walk(td,bb).trim().replace(/\n+/g,' / ').replace(/\s{2,}/g,' ')).join(' | ')).join('\n') + '\n';
+    if (nm === 'BR') return '\n';
+    let o = '';
+    for (const c of n.childNodes) o += walk(c, bb);
+    if (/^(P|DIV|LI|TR|H[1-6])$/.test(nm)) o += '\n';
+    if (bb && !b && o.trim()) o = o.replace(/^(\s*)([\s\S]*?)(\s*)$/, (m,x,t,z) => x + '**' + t + '**' + z);
+    return o;
+  }
+  return walk(doc.body, false).replace(/\*\*\s*\*\*/g,'').replace(/\n{3,}/g,'\n\n')
+    .split('\n').map(l => l.replace(/\s+$/,'')).join('\n').trim();
+}
+
+/* ==========================================================
+   5. 예시 · 바인딩
+   ========================================================== */
+/* ==========================================================
+   5. 원본 파일 — docx
+   원본이 있으면 OCR보다 언제나 낫습니다. 굵기·표 셀이 그대로 따라옵니다.
+   ========================================================== */
+
+/* docx 는 zip 입니다. 브라우저에 있는 DecompressionStream 으로 풀면
+   바깥 라이브러리가 필요 없습니다 — 사내망에서 CDN이 막혀도 동작합니다. */
+async function unzipOne(buf, want){
+  const v = new DataView(buf), u = new Uint8Array(buf), dec = new TextDecoder();
+  let eo = -1;                     /* 끝에서부터 중앙 디렉터리 꼬리표를 찾습니다 */
+  for (let i = u.length - 22; i >= 0 && i > u.length - 66000; i--)
+    if (v.getUint32(i, true) === 0x06054b50){ eo = i; break; }
+  if (eo < 0) throw new Error('내용이 docx 가 아닙니다. 문서보안(DRM)이 걸렸거나 ' +
+    '보안 프로그램이 중간에서 막았을 수 있습니다');
+  const n = v.getUint16(eo + 10, true);
+  let p = v.getUint32(eo + 16, true);
+  for (let i = 0; i < n; i++){
+    if (v.getUint32(p, true) !== 0x02014b50) break;
+    const method = v.getUint16(p + 10, true);
+    const csize  = v.getUint32(p + 20, true);
+    const fnLen  = v.getUint16(p + 28, true);
+    const exLen  = v.getUint16(p + 30, true);
+    const cmLen  = v.getUint16(p + 32, true);
+    const lho    = v.getUint32(p + 42, true);
+    const name   = dec.decode(u.subarray(p + 46, p + 46 + fnLen));
+    if (name === want){
+      const lfn = v.getUint16(lho + 26, true), lex = v.getUint16(lho + 28, true);
+      const at = lho + 30 + lfn + lex;
+      const data = u.subarray(at, at + csize);
+      if (method === 0) return dec.decode(data);
+      if (typeof DecompressionStream !== 'function')
+        throw new Error('이 브라우저는 zip 해제를 지원하지 않습니다. Word에서 복사해 붙여넣어 주세요');
+      const st = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return await new Response(st).text();
+    }
+    p += 46 + fnLen + exLen + cmLen;
+  }
+  throw new Error(want + ' 를 찾지 못했습니다');
+}
+
+/* Word 뼈대에서 문단·표·도형 글을 뽑습니다. 굵기는 ** , 셀은 | , 셀 안 줄바꿈은 / */
+function fromDocx(xml){
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length)
+    throw new Error('문서 XML을 읽지 못했습니다');
+  /* 파서마다 접두어(w:)를 떼기도 붙이기도 해서 직접 떼어 씁니다 */
+  const LN = el => String(el.localName || el.nodeName || '').replace(/^.*:/, '');
+  const els = el => [...(el.children && el.children.length
+    ? el.children
+    : [...(el.childNodes || [])].filter(n => n.nodeType === 1))];
+  const kids = (el, nm) => els(el).filter(c => LN(c) === nm);
+
+  const isBold = r => {
+    const pr = kids(r, 'rPr')[0]; if (!pr) return false;
+    const b = kids(pr, 'b')[0]; if (!b) return false;
+    const v = b.getAttribute('w:val') || b.getAttribute('val');
+    return v !== '0' && v !== 'false';
+  };
+  const runsOf = (node, out) => {
+    for (const c of els(node)){
+      const t = LN(c);
+      if (t === 'r') out.push(c);
+      else if (t !== 'txbxContent') runsOf(c, out);
+    }
+    return out;
+  };
+  function paraMd(p){
+    let s = '';
+    for (const r of runsOf(p, [])){
+      let t = '';
+      for (const c of els(r)){
+        const n = LN(c);
+        if (n === 't') t += c.textContent;
+        else if (n === 'tab' || n === 'br') t += ' ';
+      }
+      if (!t) continue;
+      s += isBold(r) ? '**' + t + '**' : t;
+    }
+    return s.split('****').join('').split(' ').join(' ').replace(/\s+/g, ' ').trim();
+  }
+  /* 갈매기·도식 안의 글 — 본문 문단에는 안 잡히지만 로드맵의 핵심입니다.
+     getElementsByTagName 에 기대지 않고 직접 내려갑니다(파서를 덜 탑니다). */
+  function shapesIn(el, out){
+    out = out || [];
+    for (const c of els(el)){
+      const n = LN(c);
+      /* mc:Fallback 은 mc:Choice 와 같은 내용이라 건너뜁니다(중복 방지) */
+      if (n === 'Fallback') continue;
+      if (n === 'txbxContent'){
+        const parts = kids(c, 'p').map(paraMd).filter(Boolean);
+        if (parts.length) out.push(parts.join(' / '));
+      } else shapesIn(c, out);
+    }
+    return out;
+  }
+  function cellMd(tc){
+    const parts = [];
+    for (const c of els(tc)){
+      const n = LN(c);
+      if (n === 'p'){
+        const t = paraMd(c); if (t) parts.push(t);
+        for (const s of shapesIn(c)) parts.push(s);
+      }
+      else if (n === 'tbl') for (const r of tblRows(c)) parts.push(r);
+    }
+    return parts.join(' / ');
+  }
+  function tblRows(tbl){
+    const rows = [];
+    for (const tr of kids(tbl, 'tr')){
+      const line = kids(tr, 'tc').map(cellMd).join(' | ').trim();
+      if (line.split('|').join('').trim()) rows.push(line);
+    }
+    return rows;
+  }
+
+  const body = kids(doc.documentElement, 'body')[0];
+  if (!body) throw new Error('문서 본문을 찾지 못했습니다');
+  const out = [];
+  for (const c of els(body)){
+    const n = LN(c);
+    if (n === 'p'){
+      const t = paraMd(c); if (t) out.push(t);
+      for (const s of shapesIn(c)) out.push(s);
+    } else if (n === 'tbl'){
+      for (const r of tblRows(c)) out.push(r);
+    }
+  }
+  return out.join('\n');
+}
+
+/* 들어온 파일을 갈래대로 보냅니다 */
+async function take(files){
+  armClear();                      /* 새 파일이 들어오면 되돌리기는 닫습니다 */
+  const docs = [];
+  for (const f of files || []){
+    if (!f) continue;
+    if (/\.docx$/i.test(f.name)) docs.push(['docx', f]);
+    else
+      note(esc(f.name) + ' 는 읽지 못합니다. 이 도구는 docx 만 엽니다 — Word에서 docx 로 저장하거나, 본문을 복사해 붙여넣어 주세요.', true);
+  }
+  for (const d of docs) await openDoc(d[1]);
+}
+
+async function openDoc(f){
+  if (busy) return;
+  busy = true;
+  try {
+    note(esc(f.name) + ' 읽는 중…', true);
+    const txt = fromDocx(await unzipOne(await f.arrayBuffer(), 'word/document.xml'))
+      .replace(/\n{3,}/g, '\n\n').trim();
+    if (!txt) throw new Error('문서에서 글을 찾지 못했습니다');
+    const el = $('#src');
+    el.value = (el.value.trim() ? el.value.replace(/\s+$/, '') + '\n\n' : '') + txt;
+    /* docx 는 굵기가 살아 있어 모든 검사를 그대로 합니다 */
+    FROM_IMAGE = false;
+    run();
+    const n = txt.split('\n').filter(l => l.trim()).length;
+    note(esc(f.name) + ' — ' + n + '줄을 넣었습니다. 굵기·표 셀·도형 안 글까지 그대로 가져왔습니다.', true);
+  } catch(e){
+    /* 회사 보안 프로그램이 브라우저의 파일 읽기를 웹 업로드로 보고 막는 일이 있습니다. */
+    note('파일을 읽지 못했습니다: ' + esc(e.message || String(e)) +
+      '<br>Word에서 문서를 열어 본문을 <b>복사해 붙여넣으면</b> 굵기와 표 셀은 그대로 따라옵니다.', true);
+  } finally { busy = false; }
+}
+
+$('#run').onclick = run;
+
+/* 비우기 — 지운 뒤 잠시 동안 같은 버튼이 되돌리기가 됩니다.
+   확인 창을 띄우는 대신 이렇게 두었습니다. 붙여넣은 원고를 잘못 날리면 아프니까요. */
+let undoText = null, undoT = null;
+function clearAll(){
+  $('#src').value = '';
+  $('#out').innerHTML = '';
+  $('#ocrtip').innerHTML = '';
+  note('', false);
+  FROM_IMAGE = false; CARDS = [];
+}
+function armClear(){
+  const b = $('#clear');
+  b.textContent = '비우기'; b.classList.remove('undo');
+  clearTimeout(undoT); undoT = null;
+  undoText = null;
+}
+$('#clear').onclick = () => {
+  const b = $('#clear');
+  if (undoText !== null){                       /* 되돌리기 */
+    $('#src').value = undoText;
+    undoText = null;
+    b.textContent = '비우기'; b.classList.remove('undo');
+    clearTimeout(undoT); undoT = null;
+    run(); $('#src').focus();
+    return;
+  }
+  if (!$('#src').value){ $('#src').focus(); return; }
+  undoText = $('#src').value;
+  clearAll();
+  b.textContent = '되돌리기'; b.classList.add('undo');
+  clearTimeout(undoT); undoT = setTimeout(armClear, 8000);
+  $('#src').focus();
+};
+$('#prompt').onclick = e => { if (!$('#src').value.trim()){ alert('원고를 입력하세요.'); return; } copy(promptText(), e.target); };
+$('#pick').onclick = () => $('#file').click();
+$('#file').onchange = e => { take(e.target.files); e.target.value = ''; };
+
+$('#src').addEventListener('paste', e => {
+  const html = e.clipboardData && e.clipboardData.getData('text/html');
+  if (!html) return;
+  e.preventDefault(); armClear();
+  const md = fromHTML(html), el = $('#src'), s = el.selectionStart;
+  el.value = el.value.slice(0,s) + md + el.value.slice(el.selectionEnd);
+  el.selectionStart = el.selectionEnd = s + md.length;
+});
+['dragover','drop'].forEach(ev => document.addEventListener(ev, e => {
+  if (e.dataTransfer && e.dataTransfer.types && [...e.dataTransfer.types].indexOf('Files') >= 0){
+    e.preventDefault();
+    if (ev === 'drop') take(e.dataTransfer.files);
+  }
+}));
+/* 새로 입력하면 되돌리기는 닫습니다 — 방금 쓴 글을 덮어쓰면 안 되니까요 */
+$('#src').addEventListener('input', () => { if (undoText !== null) armClear(); });
+$('#src').addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); run(); }
+});
+/* 단추에는 "지금 어느 쪽인지"가 아니라 "누르면 무엇이 되는지"를 적습니다 */
+const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme:dark)');
+function themeLabel(){
+  const a = document.documentElement.getAttribute('data-theme');
+  const dark = a ? a === 'dark' : !!(prefersDark && prefersDark.matches);
+  $('#themetx').textContent = dark ? '밝게' : '어둡게';
+}
+$('#theme').onclick = () => {
+  const a = document.documentElement.getAttribute('data-theme');
+  const dark = a ? a === 'dark' : !!(prefersDark && prefersDark.matches);
+  const n = dark ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', n);
+  try { localStorage.setItem('rc-theme', n); } catch(e){}
+  themeLabel();
+};
+try { const t = localStorage.getItem('rc-theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch(e){}
+/* 고른 적이 없으면 OS 설정을 따라가므로, 그것이 바뀌면 글자도 따라 바꿉니다 */
+if (prefersDark && prefersDark.addEventListener)
+  prefersDark.addEventListener('change', () => { if (!document.documentElement.getAttribute('data-theme')) themeLabel(); });
+themeLabel();
+</script>
+</body>
+</html>
