@@ -7,182 +7,248 @@
 <meta name="color-scheme" content="light dark">
 <title>보고 원고 검사기</title>
 <style>
+/* ── 토큰 ────────────────────────────────────────────────
+   글자 크기는 rem — 브라우저 글자 크기 설정을 따라 함께 커집니다.
+   대비(WCAG AA): 본문·라벨 4.5:1 이상을 밝은/어두운 화면 모두에서 맞췄습니다. */
 :root{
-  --bg:#faf9f7; --panel:#fff; --ink:#1b1a18; --ink2:#5c5952; --ink3:#948f86;
-  --line:#e6e2db; --line2:#d5d0c7;
-  --accent:#1f4d3f; --soft:#eaf1ed;
-  --warn:#a4670a; --warn-bg:#fdf3e3;
+  --bg:#f4f3f0; --panel:#fff; --ink:#1b1a18; --ink2:#55524b; --ink3:#706b63;
+  --line:#e4e0d8; --sep:rgba(60,55,45,.13);
+  --accent:#1f4d3f; --soft:#e8f0eb; --on-accent:#fff;
+  --warn:#8a5508; --warn-bg:#fbf1df;
+  --shadow:0 1px 2px rgba(40,35,25,.05),0 4px 16px rgba(40,35,25,.05);
+  --bar:rgba(244,243,240,.72);
   --mono:"Cascadia Mono","D2Coding",Consolas,monospace;
-  --sans:"Pretendard","Malgun Gothic","맑은 고딕",-apple-system,system-ui,sans-serif;
+  --sans:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕",system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#17171a; --panel:#1f1f23; --ink:#eceae6; --ink2:#b0aca5; --ink3:#7c7871;
-  --line:#31313a; --line2:#43434e; --accent:#6fbfa0; --soft:#1d2f2a;
-  --warn:#e8b45f; --warn-bg:#2e2515;
+  --bg:#111113; --panel:#1c1c1f; --ink:#eceae6; --ink2:#b5b1aa; --ink3:#9a968e;
+  --line:#2e2e34; --sep:rgba(255,255,255,.09);
+  --accent:#6fbfa0; --soft:#1b2d27; --on-accent:#10251d;
+  --warn:#e8b45f; --warn-bg:#2c2414;
+  --shadow:none; --bar:rgba(17,17,19,.72);
 }}
 :root[data-theme="dark"]{
-  --bg:#17171a; --panel:#1f1f23; --ink:#eceae6; --ink2:#b0aca5; --ink3:#7c7871;
-  --line:#31313a; --line2:#43434e; --accent:#6fbfa0; --soft:#1d2f2a;
-  --warn:#e8b45f; --warn-bg:#2e2515;
+  --bg:#111113; --panel:#1c1c1f; --ink:#eceae6; --ink2:#b5b1aa; --ink3:#9a968e;
+  --line:#2e2e34; --sep:rgba(255,255,255,.09);
+  --accent:#6fbfa0; --soft:#1b2d27; --on-accent:#10251d;
+  --warn:#e8b45f; --warn-bg:#2c2414;
+  --shadow:none; --bar:rgba(17,17,19,.72);
 }
 *{box-sizing:border-box}
+html{font-size:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
-  font-size:15px;line-height:1.7;-webkit-font-smoothing:antialiased}
-.wrap{max-width:820px;margin:0 auto;padding:38px 22px 100px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 5px}
-h1{font-size:20px;margin:0;letter-spacing:-.4px}
-.sign{margin-top:56px;padding-top:14px;border-top:1px solid var(--line);
-  display:flex;justify-content:space-between;gap:12px;
-  font-size:11px;letter-spacing:.4px;color:var(--ink3)}
-.lede{font-size:13px;color:var(--ink3);margin:0 0 24px;line-height:1.6}
+  font-size:.9375rem;line-height:1.65;-webkit-font-smoothing:antialiased;
+  -webkit-text-size-adjust:100%;
+  /* 한글은 낱말 단위로 줄을 바꿉니다("돌려줍니/다"처럼 끊기지 않게) */
+  word-break:keep-all;overflow-wrap:anywhere}
 
-textarea{width:100%;min-height:150px;border:1px solid var(--line2);border-radius:9px;
-  padding:13px 14px;font-family:var(--mono);font-size:13.5px;line-height:1.8;
-  background:var(--panel);color:var(--ink);resize:vertical}
-textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
-.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
-button{font-family:inherit;font-size:13px;border:1px solid var(--line2);background:var(--panel);
-  color:var(--ink);padding:7px 14px;border-radius:7px;cursor:pointer}
-button:hover{border-color:var(--accent);color:var(--accent)}
-button.go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;padding:7px 20px}
-button.go:hover{filter:brightness(1.12);color:#fff}
-button.link{border:0;background:none;color:var(--ink3);padding:7px 4px;text-decoration:underline}
-button.link:hover{color:var(--accent)}
-button.link.undo{color:var(--accent);font-weight:600}
+/* ── 상단: 큰 제목 한 줄 + 무엇을 하는지 한 문장 + 알아 둘 점 세 가지 ──
+   긴 소개 문단은 화면 폭 가득 퍼지면 읽히지 않습니다. 한 줄 길이를 46rem 안으로 묶었습니다. */
+.page{max-width:1280px;margin:0 auto;padding:2.5rem 1.5rem 0}
+.page .row{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+h1{font-size:2rem;line-height:1.15;font-weight:800;margin:0;letter-spacing:-.025em}
+.sub{margin:.5rem 0 0;font-size:1.0625rem;line-height:1.55;color:var(--ink2);max-width:46rem}
+.facts{display:flex;flex-wrap:wrap;gap:.375rem 1.25rem;margin:1rem 0 0;padding:0;list-style:none;
+  font-size:.8125rem;color:var(--ink2)}
+.facts li{display:flex;align-items:center;gap:.4375rem}
+.facts li:before{content:"";width:.375rem;height:.375rem;border-radius:50%;background:var(--accent);flex:none}
+
+/* ── 배치: 입력을 화면 폭 가득 위에, 결과는 그 아래에 ── */
+.app{max-width:1280px;margin:0 auto;padding:1.75rem 1.5rem 4rem;display:grid;gap:2.75rem}
+#src{min-height:14rem}
+/* 결과 안의 설명 글은 한 줄이 너무 길어지지 않게 묶습니다(한글 약 65자).
+   구분선과 권장안 상자, 복사 단추는 카드 폭을 그대로 씁니다 */
+.orig,.blk p,.blk ul,.blk ol,.unsure ul,.docbox ul{max-width:60rem}
+
+/* 입력 칸 — 글과 도구가 한 덩어리입니다 */
+.field{background:var(--panel);border-radius:1rem;box-shadow:var(--shadow);
+  border:1px solid var(--line);overflow:hidden}
+.field:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+textarea{display:block;width:100%;min-height:11rem;border:0;outline:0;
+  padding:1rem 1.125rem;font-family:var(--mono);font-size:.84375rem;line-height:1.8;
+  background:transparent;color:var(--ink);resize:vertical;word-break:keep-all}
+textarea::placeholder{color:var(--ink3)}
+.tools{display:flex;align-items:center;gap:.25rem;flex-wrap:wrap;
+  padding:.5rem .5rem .5rem .375rem;border-top:1px solid var(--sep)}
 .spacer{flex:1}
-.tip{font-size:12px;color:var(--ink3);margin-top:9px;line-height:1.6}
-.tip code{font-family:var(--mono);font-size:11.5px;background:var(--bg);
-  border:1px solid var(--line);border-radius:3px;padding:0 4px}
+
+button{font-family:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;
+  border:0;border-radius:999px;min-height:2rem;padding:0 .875rem;
+  background:transparent;color:var(--accent);transition:transform 100ms ease-out,background-color 120ms}
+button:hover{background:var(--soft)}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.go{margin-left:auto;background:var(--accent);color:var(--on-accent);font-weight:700;min-height:2.25rem;padding:0 1.375rem}
+button.go:hover{filter:brightness(1.1);background:var(--accent)}
+button.undo{background:var(--soft)}
+@media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
+
+.tip{font-size:.75rem;color:var(--ink3);margin:.75rem .25rem 0;line-height:1.6}
+.tip code{font-family:var(--mono);font-size:.71875rem;background:var(--panel);
+  border:1px solid var(--line);border-radius:.25rem;padding:0 .25rem;color:var(--ink2)}
+.msg{font-size:.78125rem;border-radius:.75rem;padding:.625rem .875rem;margin-top:.75rem;line-height:1.6;
+  background:var(--warn-bg);color:var(--warn);display:none}
 
 /* ── 결과 ──────────────────────────────────────────────
    읽는 차례가 곧 크기 차례입니다.
-   권장안(가장 큼) → 축약안 → 원문(가장 흐림) → 설명(작게).
-   작은 라벨은 모두 11px·자간 .4px 회색으로 통일해 본문과 섞이지 않게 합니다. */
-.head{margin:40px 0 18px;padding-bottom:12px;border-bottom:2px solid var(--line2);
-  display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.head b{font-size:17px;letter-spacing:-.3px}
-.head span{font-size:12.5px;color:var(--ink3)}
-.miss{color:var(--warn);font-size:12.5px}
+   권장안(가장 큼) → 축약안 → 원문(작고 흐림) → 설명. */
+#out:empty:before{content:"문장을 붙여넣고 「검사」를 누르면 여기에 압축안이 나옵니다.";
+  display:block;color:var(--ink3);font-size:.875rem;text-align:center;
+  padding:3.5rem 1.5rem;border:1px dashed var(--line);border-radius:1rem}
+.head{margin:0 0 1.25rem;padding-top:1.75rem;border-top:1px solid var(--sep);
+  display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem}
+.head b{font-size:1.5rem;line-height:1.2;letter-spacing:-.02em;font-weight:800}
+.miss{display:inline-block;font-size:.8125rem;font-weight:600;color:var(--warn);
+  background:var(--warn-bg);border-radius:999px;padding:.25rem .75rem}
 
-.seg{background:var(--panel);border:1px solid var(--line);border-radius:12px;
-  padding:17px 22px 21px;margin-bottom:20px;break-inside:avoid}
-/* 구간 번호 — 긴 목록에서 지금 어디를 보고 있는지 알려 줍니다 */
-.seg[data-n]:before{content:"구간 " attr(data-n);display:block;font-size:11px;letter-spacing:.4px;
-  color:var(--ink3);margin-bottom:9px}
+.seg{background:var(--panel);border-radius:1rem;box-shadow:var(--shadow);border:1px solid var(--line);
+  padding:1.125rem 1.5rem 1.375rem;margin-bottom:1rem;break-inside:avoid}
+.seg .sh{display:flex;align-items:center;gap:.5rem;font-size:.75rem;font-weight:600;
+  color:var(--ink3);margin-bottom:.75rem;letter-spacing:.02em}
+.seg .sh .ln{font-weight:400}
+/* 꼭 고칠 것 — 보고 전에 반드시 손봐야 하는 지적입니다 */
+.must{display:inline-block;font-size:.6875rem;font-weight:700;letter-spacing:0;
+  color:var(--warn);background:var(--warn-bg);border-radius:999px;padding:.0625rem .5rem}
+.blk li.hard{color:var(--ink)}
+.blk li.hard .must{margin-right:.375rem;vertical-align:.0625rem}
+.blk ul li.hard:before{background:var(--warn)}
+/* 원고를 고친 뒤 다시 검사하는 동안 */
+#out.stale{opacity:.55;transition:opacity 120ms}
+@media (prefers-reduced-motion:reduce){#out.stale{transition:none}}
 
-.orig{font-size:13px;color:var(--ink3);line-height:1.7;padding:1px 0 1px 13px;
-  border-left:2px solid var(--line2);white-space:pre-wrap;word-break:break-word}
-
-.opt{margin-top:17px}
-.opt .nm{font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--ink3);
-  display:flex;align-items:center;gap:7px;margin-bottom:7px}
+.opt + .opt{margin-top:1.125rem}
+.opt .nm{font-size:.75rem;font-weight:700;color:var(--ink3);
+  display:flex;align-items:center;gap:.5rem;margin-bottom:.4375rem}
 .opt.best .nm{color:var(--accent)}
-.opt .nm .rec{font-size:10.5px;letter-spacing:0;background:var(--soft);color:var(--accent);
-  border-radius:4px;padding:1px 6px;font-weight:700}
-.opt .nm button{margin-left:auto;padding:2px 10px;font-size:11.5px;letter-spacing:0;color:var(--ink3)}
-.opt .tx{font-size:13.5px;line-height:1.75;color:var(--ink2);
-  white-space:pre-wrap;word-break:break-word}
+.opt .nm .rec{font-size:.6875rem;background:var(--soft);color:var(--accent);
+  border-radius:999px;padding:.0625rem .5rem;font-weight:700}
+.opt .nm button{margin-left:auto;min-height:1.75rem;padding:0 .75rem;font-size:.75rem;
+  background:var(--soft);color:var(--accent)}
+.opt .nm button:hover{filter:brightness(.97)}
+.opt .tx{font-size:.9375rem;line-height:1.75;color:var(--ink2);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 /* 권장안이 이 도구의 결과물입니다. 눈이 여기 먼저 닿아야 합니다 */
-.opt.best .tx{font-size:15.5px;font-weight:600;line-height:1.8;color:var(--ink);
-  background:var(--soft);border-radius:9px;padding:13px 15px}
-.opt .fnote{font-size:12px;color:var(--ink3);margin-top:7px}
+.opt.best .tx{font-size:1.0625rem;font-weight:600;line-height:1.75;color:var(--ink);letter-spacing:-.005em;
+  background:var(--soft);border-radius:.75rem;padding:.875rem 1rem}
+.opt .fnote{font-size:.75rem;color:var(--ink3);margin-top:.4375rem}
 .ph{color:var(--warn);font-weight:600;text-decoration:underline dotted;font-style:normal}
 
-/* 설명 묶음 — 수정안과 섞이지 않게 옅은 선으로 한 번 끊습니다 */
-.blk{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}
-/* 고친 것이 없는 구간은 원문 바로 아래 "더 볼 것"만 옵니다. 이때는 선이 군더더기입니다 */
-.orig + .blk{border-top:0;padding-top:0;margin-top:16px}
-.blk h4{font-size:11px;margin:0 0 7px;color:var(--ink3);font-weight:700;letter-spacing:.4px}
-.blk p{margin:0;font-size:13px;color:var(--ink2);line-height:1.7}
+/* 원문 — 고친 안 아래에 작게. 고친 것이 없는 구간에서는 원문이 주인공입니다 */
+.orig{margin-top:1.125rem;font-size:.8125rem;color:var(--ink3);line-height:1.7;
+  white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.orig .lb{display:block;font-size:.75rem;font-weight:700;margin-bottom:.25rem}
+.orig.solo{margin-top:0;font-size:.9375rem;color:var(--ink)}
+.orig.solo .lb{display:none}
 
-/* 조정한 부분 — 무엇이 무엇으로 바뀌었는지가 한눈에 보여야 합니다 */
+/* 설명 묶음 — 목록의 행처럼 머리털 선으로 나눕니다 */
+.blk{margin-top:1.125rem;padding-top:1rem;border-top:1px solid var(--sep)}
+.blk h4,.unsure h4,.docbox h4{font-size:.75rem;margin:0 0 .5rem;color:var(--ink3);font-weight:700;letter-spacing:.02em}
+.blk p{margin:0;font-size:.84375rem;color:var(--ink2);line-height:1.7}
+
+/* 조정한 부분 — 무엇이 무엇으로 바뀌었는지가 한눈에 */
 .blk ol{margin:0;padding:0;list-style:none;counter-reset:adj}
-.blk ol li{margin:0 0 10px;padding-left:23px;position:relative;font-size:13px;line-height:1.6}
+.blk ol li{margin:0 0 .625rem;padding-left:1.625rem;position:relative;font-size:.84375rem;line-height:1.6}
 .blk ol li:last-child{margin-bottom:0}
-.blk ol li:before{counter-increment:adj;content:counter(adj);position:absolute;left:0;top:2px;
-  width:17px;height:17px;border-radius:50%;background:var(--bg);border:1px solid var(--line);
-  font-size:10px;line-height:15px;text-align:center;color:var(--ink3);font-weight:700}
+.blk ol li:before{counter-increment:adj;content:counter(adj);position:absolute;left:0;top:.125rem;
+  width:1.125rem;height:1.125rem;border-radius:50%;background:var(--bg);
+  font-size:.65rem;line-height:1.125rem;text-align:center;color:var(--ink2);font-weight:700}
 .blk ol .f{color:var(--ink3)}
-.blk ol .ar{font-style:normal;color:var(--ink3);margin:0 6px;font-size:12px}
+.blk ol .ar{font-style:normal;color:var(--ink3);margin:0 .375rem;font-size:.75rem}
 .blk ol .t{color:var(--ink);font-weight:700}
-.blk ol .wy{display:block;color:var(--ink2);font-size:12.5px;margin-top:1px}
+.blk ol .wy{display:block;color:var(--ink2);font-size:.78125rem;margin-top:.0625rem}
 
-.blk ul{margin:0;padding-left:15px;font-size:13px;color:var(--ink2);list-style:none;line-height:1.65}
-.blk ul li{margin:7px 0;position:relative}
-.blk ul li:first-child{margin-top:0}
-.blk ul li:before{content:"";position:absolute;left:-13px;top:8px;width:4px;height:4px;
-  border-radius:50%;background:var(--line2)}
+.blk ul,.unsure ul,.docbox ul{margin:0;padding-left:1rem;font-size:.84375rem;color:var(--ink2);list-style:none;line-height:1.65}
+.blk li,.unsure li,.docbox li{margin:.4375rem 0;position:relative}
+.blk ul li:first-child,.unsure li:first-child,.docbox li:first-child{margin-top:0}
+.blk ul li:before,.docbox li:before{content:"";position:absolute;left:-.8125rem;top:.5625rem;width:.25rem;height:.25rem;
+  border-radius:50%;background:var(--ink3)}
 
-.unsure{margin-top:18px;background:var(--warn-bg);border-radius:9px;padding:12px 15px}
-.unsure h4{color:var(--warn);font-size:11px;margin:0 0 6px;font-weight:700;letter-spacing:.4px}
-.unsure ul{margin:0;padding-left:14px;font-size:12.5px;color:var(--ink2);list-style:none;line-height:1.65}
-.unsure li{margin:5px 0;position:relative}
-.unsure li:first-child{margin-top:0}
-.unsure li:before{content:"";position:absolute;left:-12px;top:8px;width:3px;height:3px;
+.unsure{margin-top:1.125rem;background:var(--warn-bg);border-radius:.75rem;padding:.75rem 1rem}
+.unsure h4{color:var(--warn)}
+.unsure li:before{content:"";position:absolute;left:-.75rem;top:.5625rem;width:.25rem;height:.25rem;
   border-radius:50%;background:var(--warn)}
 
-.docbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;
-  padding:18px 22px;break-inside:avoid}
-.docbox h4{font-size:11px;margin:0 0 10px;color:var(--ink3);font-weight:700;letter-spacing:.4px}
-.docbox ul{margin:0;padding-left:15px;font-size:13px;color:var(--ink2);list-style:none;line-height:1.65}
-.docbox li{margin:7px 0;position:relative}
-.docbox li:first-child{margin-top:0}
-.docbox li:before{content:"";position:absolute;left:-13px;top:8px;width:4px;height:4px;
-  border-radius:50%;background:var(--line2)}
+.docbox{background:var(--panel);border-radius:1rem;box-shadow:var(--shadow);border:1px solid var(--line);
+  padding:1.125rem 1.5rem;margin-bottom:1.5rem;break-inside:avoid}
 .docbox li b{color:var(--ink)}
+.none{text-align:center;color:var(--ink3);font-size:.84375rem;padding:1.5rem}
 
-.none{text-align:center;color:var(--ink3);font-size:13px;padding:30px}
-.thumbs{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
-.thumbs:empty{display:none}
-.th{position:relative;width:88px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
-.th img{display:block;width:100%;height:52px;object-fit:cover;cursor:zoom-in}
-.th .st{font-size:9.5px;padding:2px 5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.th .x{position:absolute;right:2px;top:2px;background:rgba(0,0,0,.6);color:#fff;border:0;
-  border-radius:50%;width:16px;height:16px;line-height:14px;font-size:11px;padding:0;cursor:pointer}
-.lb{position:fixed;inset:0;background:rgba(0,0,0,.82);display:grid;place-items:center;z-index:60;padding:26px;cursor:zoom-out}
-.lb img{max-width:100%;max-height:100%;border-radius:6px}
-.msg{font-size:12.5px;border-radius:7px;padding:9px 11px;margin-top:10px;line-height:1.6;
-  background:var(--warn-bg);color:var(--warn);display:none}
-.theme{flex:none;border-radius:20px;padding:6px 13px;font-size:12px;white-space:nowrap;
-  display:inline-flex;align-items:center;gap:6px}
-.theme .ico{font-size:13px;line-height:1}
-@media print{textarea,.bar,.tip,.theme,.msg{display:none!important}}
+/* ── 하단: 위와 같은 폭, 선 하나로 끊고 두 줄로 ── */
+.sign{border-top:1px solid var(--sep);margin-top:1rem}
+.sign .in{max-width:1280px;margin:0 auto;padding:1.5rem 1.5rem 3rem;
+  display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:.5rem 2rem;
+  font-size:.8125rem;line-height:1.6;color:var(--ink2)}
+.sign b{display:block;color:var(--ink);font-weight:700}
+.sign .r{text-align:right;color:var(--ink3)}
+.theme{display:inline-flex;align-items:center;gap:.375rem;color:var(--ink2);font-weight:600;
+  border:1px solid var(--line);background:var(--panel);margin-top:.375rem;flex:none;white-space:nowrap}
+@media (max-width:600px){
+  h1{font-size:1.625rem}
+  .sub{font-size:.9375rem}
+  .page,.app{padding-left:1rem;padding-right:1rem}
+  .seg,.docbox{padding-left:1.125rem;padding-right:1.125rem}
+}
+.theme .ico{font-size:.875rem;line-height:1}
+
+/* 투명도 줄이기·대비 높이기를 켠 사람 */
+@media (prefers-contrast:more){:root{--line:var(--ink3);--sep:var(--ink3)}}
+@media print{
+  .page .facts,.theme,.compose,.sign{display:none!important}
+  .page{padding:0 0 1rem}
+  .app{display:block;max-width:none;padding:0}
+  .seg,.docbox{box-shadow:none}
+  .opt .nm button{display:none}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-
-  <div class="top">
-    <h1>보고 원고 검사기</h1>
+<header class="page">
+  <div class="row">
+    <div>
+      <h1>보고 원고 검사기</h1>
+      <p class="sub">보고 문장을 붙여넣으면 압축안 두 가지와 고친 이유를 돌려줍니다.</p>
+    </div>
     <button class="theme" id="theme" title="화면 밝기를 바꿉니다"><span class="ico">◑</span> <span id="themetx">어둡게</span></button>
   </div>
-  <p class="lede">보고 문장을 붙여넣으면 압축안 두 가지와 고친 이유를 돌려줍니다. 자주 틀리는 맞춤법·띄어쓰기·외래어 표기도 함께 잡습니다. 원문에 없는 수치는 만들지 않고 채울 자리로 남깁니다. 글은 이 브라우저 안에서만 처리되며 어디로도 보내지 않습니다.</p>
+  <ul class="facts">
+    <li>맞춤법·띄어쓰기·외래어 표기도 함께 잡습니다</li>
+    <li>원문에 없는 수치는 만들지 않고 채울 자리로 남깁니다</li>
+    <li>글은 이 브라우저 안에서만 처리되며 어디로도 보내지 않습니다</li>
+  </ul>
+</header>
 
-  <textarea id="src" spellcheck="false" placeholder="배경 한 줄, 목표 한 줄, 과제 표 셀 — 고치고 싶은 만큼만 붙여넣으세요.
+<main class="app">
+
+  <section class="compose" aria-label="원고 입력">
+    <div class="field">
+      <textarea id="src" spellcheck="false" aria-label="보고 원고" placeholder="배경 한 줄, 목표 한 줄, 과제 표 셀 — 고치고 싶은 만큼만 붙여넣으세요.
 
 Word에서 복사해 붙여넣으면 굵게·표 셀이 따라옵니다.
 docx 파일은 이 화면 위로 끌어다 놓으면 도형 안 글까지 읽습니다."></textarea>
+      <div class="tools">
+        <button id="pick" title="docx 파일을 엽니다. 화면 위로 끌어다 놓아도 됩니다">파일 열기</button>
+        <button id="prompt" title="원고와 고치는 기준을 묶어 복사합니다">프롬프트 복사</button>
+        <button id="clear" title="입력과 결과를 지웁니다 (8초 안에 되돌릴 수 있습니다)">비우기</button>
+        <span class="spacer"></span>
+        <button class="go" id="run">검사</button>
+      </div>
+    </div>
+    <input type="file" id="file" accept=".docx" multiple hidden>
+    <div class="msg" id="msg" role="status"></div>
+    <p class="tip">
+      표는 셀 구분 <code>|</code>, 셀 안 줄바꿈 <code>/</code>, 강조는 <code>**굵게**</code>.
+      <code>Ctrl+Enter</code> 로도 검사합니다.
+      <span id="ocrtip"></span>
+    </p>
+  </section>
 
-  <div class="bar">
-    <button class="go" id="run">검사</button>
-    <button id="pick" title="docx 파일을 엽니다. 화면 위로 끌어다 놓아도 됩니다">파일 열기</button>
-    <span class="spacer"></span>
-    <button class="link" id="clear" title="입력과 결과를 지웁니다 (8초 안에 되돌릴 수 있습니다)">비우기</button>
-    <button class="link" id="prompt">프롬프트 복사</button>
-  </div>
-  <input type="file" id="file" accept=".docx" multiple hidden>
-  <div class="msg" id="msg"></div>
-  <p class="tip">
-    표는 셀 구분 <code>|</code>, 셀 안 줄바꿈 <code>/</code>, 강조는 <code>**굵게**</code>.
-    <code>Ctrl+Enter</code> 로도 검사합니다.
-    <span id="ocrtip"></span>
-  </p>
+  <section id="out" aria-live="polite" aria-label="검사 결과"></section>
 
-  <div id="out"></div>
+</main>
 
-  <footer class="sign">아모레퍼시픽 지속가능경영센터 남상석<span>2026</span></footer>
-
-</div>
+<footer class="sign"><div class="in">
+  <div><b>보고 원고 검사기</b>아모레퍼시픽 지속가능경영센터 남상석</div>
+  <div class="r">입력한 글은 저장하거나 보내지 않습니다<br>2026</div>
+</div></footer>
 
 <script>
 /* ==========================================================
@@ -356,7 +422,7 @@ const CHECKS = [
      const m = s.split('→')[0].match(/자사|당사|우리|\bAP\b|\bAPH\b/);
      return m ? `(외부) 자리에 "${m[0]}" 주어가 있습니다. 우리 사정은 (내부)로 옮기세요.` : null; }},
  { id:'promise', hard:true, fn:s =>
-     /제로화|100% 방지|완전 차단|반드시 달성/.test(s)
+     /제로화|ZERO화|100% 방지|완전 차단|반드시 달성/i.test(s)
        ? '심사기관·규제기관이 판정하는 결과를 우리가 보증하는 형태입니다. 통제 가능한 지표(예: 부적합 Critical 0건)로 바꾸세요.' : null },
  { id:'stage', hard:true, fn:s => {
      if (!/(CSDDD|PPWR|ESPR|DPP|KSSB|SBTi|GRI|SMETA|LkSG|실사법안|의무공시)/.test(s)) return null;
@@ -422,7 +488,10 @@ const ALIASES = [
 ];
 const KNOWN = ['EU','AI','ESG','RE100','LCA','CDP','GRI','SKU','ROI','VOC','DB','BY','BH','PPA','REC','EPR',
  'APH','HR','KPI','CEO','ISO','UN','OECD','ILO','GHG','IT','PDF','SAQ','PCR','BM','CV','BT','HNB','QR',
- 'API','IR','PR','NGO','TF','STEP','AP','AX','SR','PCF','LCI'];
+ 'API','IR','PR','NGO','TF','STEP','AP','AX','SR','PCF','LCI',
+ /* 약어가 아닌 것 — 아직 안 채운 자리표시와 대문자로 쓴 영어 낱말.
+    실원고 24편에서 TBD·XXX·ZERO·ONE·VIEW 를 "각주 없는 약어"로 잘못 잡았습니다 */
+ 'TBD','TBA','TBC','XXX','NA','ZERO','ONE','VIEW','ALL','NEW','KEY'];
 
 function docNotes(text){
   const T = text.replace(/\*\*/g,''), out = [];
@@ -433,6 +502,8 @@ function docNotes(text){
   const abbr = [...new Set((T.match(/\b[A-Z][A-Za-z]*[A-Z][A-Za-z0-9]{0,6}\b/g) || []))]
     .filter(a => a.length >= 3 && KNOWN.indexOf(a.toUpperCase()) < 0 && !/^(BY|BH|FY|Q)\d*$/i.test(a))
     .filter(a => !new RegExp('\\*[^\\n]{0,100}' + a + '|' + a + '\\s*\\(').test(T))
+    /* ONE-VIEW 처럼 하이픈으로 이은 이름은 한 덩어리 고유명입니다 */
+    .filter(a => !new RegExp('[A-Za-z]-' + a + '\\b|\\b' + a + '-[A-Za-z]').test(T))
     .filter(a => !FROM_IMAGE || (T.split(a).length - 1) >= 2);
   if (abbr.length)
     out.push(`<b>약어 각주 없음</b> ${abbr.slice(0,6).join(', ')} — 최초 등장 표 아래 * 로 원어와 정의를 다세요.`);
@@ -682,7 +753,8 @@ function run(){
   if (!text.trim()){ $('#out').innerHTML = ''; return; }
 
   const segs = segments(text);
-  CARDS = segs.map(s => makeOne(s.t, s.s, text))
+  /* 입력칸의 몇 번째 줄인지 — 긴 원고에서 Word로 돌아가 찾을 때 씁니다 */
+  CARDS = segs.map(s => Object.assign(makeOne(s.t, s.s, text), { line: text.slice(0, s.s).split('\n').length }))
               .filter(c => c.adj.length || c.notes.length || !c.same);
   const docs = docNotes(text);
   const miss = missing(text.replace(/\*\*/g,''));
@@ -694,42 +766,6 @@ function run(){
 
   if (!CARDS.length && !docs.length && !wholeNotes.length)
     h += '<div class="seg"><div class="none">고칠 곳을 찾지 못했습니다.</div></div>';
-
-  const ph = s => esc(s).replace(/\{([^}]+)\}/g, '<u class="ph">{$1}</u>');
-
-  CARDS.forEach((c, i) => {
-    h += '<div class="seg" data-n="' + (i + 1) + '">';
-    h += '<div class="orig">' + esc(c.orig) + '</div>';
-    if (c.noop){
-      /* 고친 것이 없는 구간: 원문과 "더 볼 것"만 */
-    } else if (c.same){
-      h += '<div class="opt best"><div class="nm">수정안<button data-cp="' + i + '-a">복사</button></div>' +
-           '<div class="tx">' + ph(c.a) + '</div></div>';
-    } else {
-      h += '<div class="opt best"><div class="nm">A. ' + esc(c.name) +
-           '<span class="rec">권장</span><button data-cp="' + i + '-a">복사</button></div>' +
-           '<div class="tx">' + ph(c.a) + '</div>' +
-           (c.fn ? '<div class="fnote">주석 → <b>' + esc(c.fn.to) + '</b></div>' : '') + '</div>';
-      h += '<div class="opt"><div class="nm">B. 원 구조 유지, 축약만<button data-cp="' + i + '-b">복사</button></div>' +
-           '<div class="tx">' + ph(c.b) + '</div></div>';
-    }
-    if (c.why.length)
-      h += '<div class="blk"><h4>' + (c.same ? '이렇게 고친 이유' : 'A안을 권하는 이유') + '</h4><p>' +
-           c.why.map(esc).join(' ') + '</p></div>';
-    if (c.adj.length)
-      h += '<div class="blk"><h4>조정한 부분</h4><ol>' + c.adj.slice(0,7).map(x =>
-           '<li><span class="f">' + esc(x.from) + '</span>' +
-           (x.to ? '<i class="ar">→</i><span class="t">' + esc(x.to) + '</span>'
-                 : '<i class="ar">지움</i>') +
-           '<span class="wy">' + esc(x.why) + '</span></li>').join('') + '</ol></div>';
-    if (c.notes.length)
-      h += '<div class="blk"><h4>더 볼 것</h4><ul>' +
-           c.notes.map(n => '<li>' + esc(n.t) + '</li>').join('') + '</ul></div>';
-    if (c.unsure.length)
-      h += '<div class="unsure"><h4>확실하지 않은 부분</h4><ul>' +
-           c.unsure.map(u => '<li>' + esc(u) + '</li>').join('') + '</ul></div>';
-    h += '</div>';
-  });
 
   /* 같은 지적이 줄마다 반복되면 목록이 길어지기만 합니다. 하나로 합치고 몇 곳인지만 붙입니다 */
   const cnt = new Map();
@@ -744,6 +780,49 @@ function run(){
     h += '<div class="docbox"><h4>문서 전체에서</h4><ul>' +
          all.map(x => '<li>' + x + '</li>').join('') + '</ul></div>';
 
+  const ph = s => esc(s).replace(/\{([^}]+)\}/g, '<u class="ph">{$1}</u>');
+
+  CARDS.forEach((c, i) => {
+    const must = c.notes.filter(n => n.hard).length;
+    h += '<article class="seg"><div class="sh">구간 ' + (i + 1) +
+         '<span class="ln">· ' + c.line + '번째 줄</span>' +
+         (must ? '<span class="must">꼭 고칠 것 ' + must + '</span>' : '') + '</div>';
+    /* 원문은 고친 안 아래에 작게 둡니다. 고친 것이 없는 구간에서만 원문이 맨 위에 옵니다 */
+    const orig = '<div class="orig' + (c.noop ? ' solo' : '') + '"><span class="lb">원문</span>' + esc(c.orig) + '</div>';
+    if (c.noop){
+      /* 고친 것이 없는 구간: 원문과 "더 볼 것"만 */
+      h += orig;
+    } else if (c.same){
+      h += '<div class="opt best"><div class="nm">수정안<button data-cp="' + i + '-a">복사</button></div>' +
+           '<div class="tx">' + ph(c.a) + '</div></div>' + orig;
+    } else {
+      h += '<div class="opt best"><div class="nm">A. ' + esc(c.name) +
+           '<span class="rec">권장</span><button data-cp="' + i + '-a">복사</button></div>' +
+           '<div class="tx">' + ph(c.a) + '</div>' +
+           (c.fn ? '<div class="fnote">주석 → <b>' + esc(c.fn.to) + '</b></div>' : '') + '</div>';
+      h += '<div class="opt"><div class="nm">B. 원 구조 유지, 축약만<button data-cp="' + i + '-b">복사</button></div>' +
+           '<div class="tx">' + ph(c.b) + '</div></div>' + orig;
+    }
+    if (c.why.length)
+      h += '<div class="blk"><h4>' + (c.same ? '이렇게 고친 이유' : 'A안을 권하는 이유') + '</h4><p>' +
+           c.why.map(esc).join(' ') + '</p></div>';
+    if (c.adj.length)
+      h += '<div class="blk"><h4>조정한 부분</h4><ol>' + c.adj.slice(0,7).map(x =>
+           '<li><span class="f">' + esc(x.from) + '</span>' +
+           (x.to ? '<i class="ar">→</i><span class="t">' + esc(x.to) + '</span>'
+                 : '<i class="ar">지움</i>') +
+           '<span class="wy">' + esc(x.why) + '</span></li>').join('') + '</ol></div>';
+    if (c.notes.length)
+      h += '<div class="blk"><h4>더 볼 것</h4><ul>' +
+           c.notes.slice().sort((x, y) => y.hard - x.hard).map(n => n.hard
+             ? '<li class="hard"><span class="must">꼭 고칠 것</span>' + esc(n.t) + '</li>'
+             : '<li>' + esc(n.t) + '</li>').join('') + '</ul></div>';
+    if (c.unsure.length)
+      h += '<div class="unsure"><h4>확실하지 않은 부분</h4><ul>' +
+           c.unsure.map(u => '<li>' + esc(u) + '</li>').join('') + '</ul></div>';
+    h += '</article>';
+  });
+
   $('#out').innerHTML = h;
   document.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => {
     const p = b.dataset.cp.split('-');
@@ -752,7 +831,12 @@ function run(){
 }
 
 function copy(t, btn){
-  const ok = () => { if (btn){ const o = btn.textContent; btn.textContent = '복사됨'; setTimeout(() => btn.textContent = o, 1200); } };
+  /* 빈 자리 {…}가 든 안은 그대로 Word에 들어가므로, 몇 곳인지 함께 알려 줍니다 */
+  const holes = (String(t).match(/\{[^}]+\}/g) || []).length;
+  const ok = () => { if (btn){
+    const o = btn.dataset.o || (btn.dataset.o = btn.textContent);
+    btn.textContent = holes ? '복사됨 · 빈 자리 ' + holes + '곳 채우세요' : '복사됨';
+    clearTimeout(btn._t); btn._t = setTimeout(() => btn.textContent = o, holes ? 2600 : 1200); } };
   if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, () => alert(t));
   else alert(t);
 }
@@ -1016,7 +1100,7 @@ $('#clear').onclick = () => {
   clearTimeout(undoT); undoT = setTimeout(armClear, 8000);
   $('#src').focus();
 };
-$('#prompt').onclick = e => { if (!$('#src').value.trim()){ alert('원고를 입력하세요.'); return; } copy(promptText(), e.target); };
+$('#prompt').onclick = e => { if (!$('#src').value.trim()){ note('복사할 원고가 없습니다. 위 칸에 문장을 붙여넣은 뒤 다시 누르세요.', true); $('#src').focus(); return; } copy(promptText(), e.target); };
 $('#pick').onclick = () => $('#file').click();
 $('#file').onchange = e => { take(e.target.files); e.target.value = ''; };
 
@@ -1027,6 +1111,7 @@ $('#src').addEventListener('paste', e => {
   const md = fromHTML(html), el = $('#src'), s = el.selectionStart;
   el.value = el.value.slice(0,s) + md + el.value.slice(el.selectionEnd);
   el.selectionStart = el.selectionEnd = s + md.length;
+  rerun();
 });
 ['dragover','drop'].forEach(ev => document.addEventListener(ev, e => {
   if (e.dataTransfer && e.dataTransfer.types && [...e.dataTransfer.types].indexOf('Files') >= 0){
@@ -1035,7 +1120,16 @@ $('#src').addEventListener('paste', e => {
   }
 }));
 /* 새로 입력하면 되돌리기는 닫습니다 — 방금 쓴 글을 덮어쓰면 안 되니까요 */
-$('#src').addEventListener('input', () => { if (undoText !== null) armClear(); });
+$('#src').addEventListener('input', () => { if (undoText !== null) armClear(); rerun(); });
+/* 결과가 나와 있는 동안 원고를 고치면, 입력을 멈추고 0.5초 뒤 다시 검사합니다.
+   그 사이 결과를 흐리게 해 낡은 결과라는 것을 보여 줍니다. */
+let rerunT = null;
+function rerun(){
+  if (!$('#out').innerHTML) return;
+  $('#out').classList.add('stale');
+  clearTimeout(rerunT);
+  rerunT = setTimeout(() => { run(); $('#out').classList.remove('stale'); }, 500);
+}
 $('#src').addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); run(); }
 });
