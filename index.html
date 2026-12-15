@@ -47,6 +47,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
 .page{max-width:1280px;margin:0 auto;padding:2.5rem 1.5rem 0}
 .page .row{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
 h1{font-size:2rem;line-height:1.15;font-weight:800;margin:0;letter-spacing:-.025em}
+/* 판 표시 — 제목의 무게를 빼앗지 않게 작고 흐리게 */
+.ver{display:inline-block;margin-left:.5rem;vertical-align:.375rem;font-size:.75rem;font-weight:600;
+  letter-spacing:.02em;color:var(--ink3);border:1px solid var(--line);border-radius:999px;padding:.0625rem .5rem}
+.ver:empty{display:none}
 .sub{margin:.5rem 0 0;font-size:1.0625rem;line-height:1.55;color:var(--ink2);max-width:46rem}
 .facts{display:flex;flex-wrap:wrap;gap:.375rem 1.25rem;margin:1rem 0 0;padding:0;list-style:none;
   font-size:.8125rem;color:var(--ink2)}
@@ -204,7 +208,7 @@ button.undo{background:var(--soft)}
 <header class="page">
   <div class="row">
     <div>
-      <h1>보고 원고 검사기</h1>
+      <h1>보고 원고 검사기<span class="ver" id="ver"></span></h1>
       <p class="sub">보고 문장을 붙여넣으면 압축안 두 가지와 고친 이유를 돌려줍니다.</p>
     </div>
     <button class="theme" id="theme" title="화면 밝기를 바꿉니다"><span class="ico">◑</span> <span id="themetx">어둡게</span></button>
@@ -247,14 +251,25 @@ docx 파일은 이 화면 위로 끌어다 놓으면 도형 안 글까지 읽습
 
 <footer class="sign"><div class="in">
   <div><b>보고 원고 검사기</b>아모레퍼시픽 지속가능경영센터 남상석</div>
-  <div class="r">입력한 글은 저장하거나 보내지 않습니다<br>2026</div>
+  <div class="r">입력한 글은 저장하거나 보내지 않습니다<br><span id="verfoot">2026</span></div>
 </div></footer>
 
 <script>
 /* ==========================================================
+   판 — 고칠 때마다 여기 한 곳만 바꿉니다. GitHub 태그도 같은 이름(v2.0)으로 답니다.
+   화면 구조가 바뀌면 앞자리(v3.0), 기능이 늘면 가운데(v2.1),
+   규칙·오탐만 고치면 끝자리(v2.0.1).
+   v1.0  2026-09-07  웹판 첫 공개
+   v2.0  2026-12-15  화면 개편(위아래 배치·가독성), 줄 번호·꼭 고칠 것·자동 재검사
+   ========================================================== */
+const VERSION = 'v2.0', RELEASED = '2026-12-15';
+
+/* ==========================================================
    0. 유틸
    ========================================================== */
 const $ = s => document.querySelector(s);
+$('#ver').textContent = VERSION;
+$('#verfoot').textContent = VERSION + ' · ' + RELEASED;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const jong = ch => { const c = ch.charCodeAt(0) - 0xAC00; return (c < 0 || c > 11171) ? -1 : c % 28; };
 const NUM = /\d[\d,.]*\s?(%|건|개|명|억|조|만|원|년|월|일|개국|개사|배|시간|주|분기|위|SKU|점|톤|tCO)/;
